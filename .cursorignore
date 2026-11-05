@@ -18,3 +18,13 @@ out/
 # Multimedia y logs
 *.log
 public/assets/
+
+# Documentación local y artefactos de verificación
+documentacion/local/
+coverage/
+
+# Credenciales de prueba locales y variantes de entorno
+**/request.http
+**/.env
+**/.env.*
+!**/.env.example

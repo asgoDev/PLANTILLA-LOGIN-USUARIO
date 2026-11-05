@@ -1,0 +1,19 @@
+# Documentación local y planes de trabajo (no versionar)
+documentacion/local/*
+!documentacion/local/.gitkeep
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Dependencias y builds
+node_modules/
+dist/
+build/
+coverage/
+
+# Artefactos locales
+*.log
+.DS_Store
+Thumbs.db

@@ -1,5 +1,7 @@
 # Plantilla de Login & Control de Usuarios
 
+> Última actualización: 2026-11-04.
+
 Base full-stack de código abierto con **autenticación JWT**, **control de acceso basado en roles (RBAC)** (roles `admin` / `usuario`) y **auditoría** de acciones integrado en una interfaz moderna y responsiva.
 
 Esta plantilla está diseñada para servir como punto de partida para cualquier sistema web que requiera control de acceso y gestión de usuarios.
@@ -108,7 +110,7 @@ backend/
    ```bash
    cp .env.example .env
    ```
-3. Ajusta `VITE_API_URL` si es necesario (por defecto apunta a `http://localhost:3000/api` en desarrollo gracias al proxy de Vite).
+3. Ajusta `VITE_API_URL` si es necesario. En desarrollo, el proxy de Vite redirige `/api` a `http://localhost:5000`; el backend usa `PORT` (3000 por defecto si no está definido). Verifica tu `.env` local sin pegar valores.
 4. Instala las dependencias y corre el servidor de desarrollo:
    ```bash
    pnpm install
@@ -117,8 +119,38 @@ backend/
 
 ## Endpoints de la API Relevantes
 
-- `GET /api/health` — Estado y salud del servidor.
+- `GET /api/health` — Estado operacional del servidor.
 - `POST /api/auth/login` — Inicio de sesión y asignación de tokens.
 - `POST /api/auth/refresh` — Refresco del token de acceso expirado.
-- `GET /api/dashboard/stats` — Métricas generales (solo administradores).
-- `CRUD /api/users` — Gestión completa de usuarios (requiere privilegios de administrador).
+- `POST /api/auth/logout` — Cierre de sesión y revocación del refresh token.
+- `GET /api/auth/me` — Sesión actual.
+- `GET /api/dashboard/stats` — Métricas por rol (hoy implementado para `admin`; otros roles reciben 404 si no tienen provider).
+- `CRUD /api/users` — Gestión completa de usuarios (requiere rol `admin`).
+- `GET /api/auditoria` — Consulta de logs (requiere rol `admin`).
+- `GET/PUT /api/profile` — Perfil propio y cambio de contraseña.
+
+Las rutas también existen bajo `/api/v1/...`, excepto `health`. El contrato completo está en [`backend_api_guide.md`](./backend_api_guide.md).
+
+## Documentación
+
+| Documento | Para qué |
+|---|---|
+| [`AGENTS.md`](./AGENTS.md) | Reglas obligatorias para agentes y punto de entrada |
+| [`MEMORY.md`](./MEMORY.md) | Estado actual, decisiones y riesgos |
+| [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) | Arquitectura, datos, flujos y rutas |
+| [`conocimiento_back.md`](./conocimiento_back.md) | Decisiones durables y trampas del backend |
+| [`conocimiento_front.md`](./conocimiento_front.md) | Decisiones durables y trampas del frontend |
+| [`backend_api_guide.md`](./backend_api_guide.md) | Contrato HTTP exacto |
+| [`.agents/rules/`](./.agents/rules/) | Reglas operativas por ámbito |
+| [`documentacion/riesgos_pendientes.md`](./documentacion/riesgos_pendientes.md) | Backlog priorizado de riesgos |
+| [`documentacion/implementado_backend.md`](./documentacion/implementado_backend.md) | Historial backend |
+| [`documentacion/implementado_frontend.md`](./documentacion/implementado_frontend.md) | Historial frontend |
+
+`documentacion/local/` es para planes y notas de trabajo; no se versiona.
+
+## Estado actual y seguridad
+
+- Roles: `admin` y `usuario`; no hay multi-tenancy.
+- No hay suite de tests ni CI. Verificación actual: `node --check` en backend y `pnpm build` en frontend.
+- El access token se persiste en `localStorage` y el cambio de contraseña no revoca refresh tokens existentes. Son deudas P1 documentadas en [`documentacion/riesgos_pendientes.md`](./documentacion/riesgos_pendientes.md); no las empeores.
+- No leas ni pegues valores de `.env` ni de `backend/request.http`.

@@ -24,3 +24,13 @@ frontend/.env
 frontend/.env.*
 !frontend/.env.example
 frontend/.vite/
+
+# ==========================================
+# DOCUMENTACIÓN LOCAL Y ARTEFACTOS
+# ==========================================
+documentacion/local/
+coverage/
+**/request.http
+**/.env
+**/.env.*
+!**/.env.example
