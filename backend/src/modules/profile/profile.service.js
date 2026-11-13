@@ -109,6 +109,7 @@ class ProfileService {
 
     // 3. Asignar la nueva contraseña — el pre-save hook la hashea automáticamente
     user.password = newPassword;
+    user.debeCambiarPassword = false;
     await this.userRepo.save(user);
 
     // 4. Invalidar cache de sesión para forzar nueva autenticación

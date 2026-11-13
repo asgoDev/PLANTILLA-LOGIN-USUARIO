@@ -89,11 +89,11 @@ backend/
    ```bash
    cp .env.example .env
    ```
-3. Edita `.env` con tus credenciales de MongoDB, claves secretas para JWT y URL del frontend.
+3. Edita `.env` con tus credenciales de MongoDB, claves secretas para JWT, URL del frontend y una `SEED_PASSWORD` fuerte y única. No hay contraseña por defecto; el seed rechaza la variable vacía, contraseñas débiles y los valores predeterminados conocidos.
 4. Instala las dependencias y ejecuta el seed inicial para el administrador:
    ```bash
    pnpm install
-   pnpm run seed          # Crea el usuario administrador por defecto
+   pnpm run seed          # Crea el primer administrador; deberá cambiar la contraseña al iniciar sesión
    ```
 5. Inicia el servidor de desarrollo:
    ```bash
@@ -110,7 +110,7 @@ backend/
    ```bash
    cp .env.example .env
    ```
-3. Ajusta `VITE_API_URL` si es necesario. En desarrollo, el proxy de Vite redirige `/api` a `http://localhost:5000`; el backend usa `PORT` (3000 por defecto si no está definido). Verifica tu `.env` local sin pegar valores.
+3. En desarrollo, deja `VITE_API_URL` vacía para usar el proxy de Vite hacia `http://localhost:5000`. Puedes cambiar el destino con `VITE_API_PROXY_TARGET`; el backend usa `PORT` (5000 por defecto). En producción configura `VITE_API_URL` con la URL de la API. No pegues valores de tu `.env` en reportes.
 4. Instala las dependencias y corre el servidor de desarrollo:
    ```bash
    pnpm install
@@ -119,7 +119,7 @@ backend/
 
 ## Endpoints de la API Relevantes
 
-- `GET /api/health` — Estado operacional del servidor.
+- `GET /api/health` — Estado operacional y disponibilidad de MongoDB/Redis.
 - `POST /api/auth/login` — Inicio de sesión y asignación de tokens.
 - `POST /api/auth/refresh` — Refresco del token de acceso expirado.
 - `POST /api/auth/logout` — Cierre de sesión y revocación del refresh token.
@@ -128,6 +128,7 @@ backend/
 - `CRUD /api/users` — Gestión completa de usuarios (requiere rol `admin`).
 - `GET /api/auditoria` — Consulta de logs (requiere rol `admin`).
 - `GET/PUT /api/profile` — Perfil propio y cambio de contraseña.
+- `PUT /api/profile/password` — Cambio obligatorio en el primer inicio o voluntario desde el perfil.
 
 Las rutas también existen bajo `/api/v1/...`, excepto `health`. El contrato completo está en [`backend_api_guide.md`](./backend_api_guide.md).
 

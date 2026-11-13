@@ -10,7 +10,7 @@ class UserController {
    */
   async getUsers(req, res, next) {
     try {
-      const result = await this.userService.getUsers(req.query);
+      const result = await this.userService.getUsers(req.validatedQuery);
       res.json(paginatedResponse(result.users, result.pagination));
     } catch (error) {
       next(error);

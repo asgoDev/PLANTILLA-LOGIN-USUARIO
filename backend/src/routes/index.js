@@ -1,5 +1,25 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
+import { getRedisClient } from '../infrastructure/redis/redis.client.js';
 import createV1Routes from './v1/index.js';
+
+const checkDependency = async (check) => {
+    let timeoutId;
+
+    try {
+        const isAvailable = await Promise.race([
+            check(),
+            new Promise((resolve) => {
+                timeoutId = setTimeout(() => resolve(false), 2000);
+            }),
+        ]);
+        return isAvailable ? 'up' : 'down';
+    } catch {
+        return 'down';
+    } finally {
+        clearTimeout(timeoutId);
+    }
+};
 
 /**
  * Router padre de la API.
@@ -19,10 +39,31 @@ const createApiRouter = ({ authRoutes, userRoutes, dashboardRoutes, auditoriaRou
     const router = Router();
 
     // ── Health check (operacional, fuera del contrato versionado) ──
-    router.get('/health', (_req, res) => {
-        res.json({
-            status: 'ok',
+    router.get('/health', async (_req, res) => {
+        const redisConfigured = Boolean(process.env.REDIS_URL);
+        const [mongodb, redis] = await Promise.all([
+            checkDependency(async () => {
+                if (mongoose.connection.readyState !== 1 || !mongoose.connection.db) return false;
+                await mongoose.connection.db.admin().ping();
+                return true;
+            }),
+            redisConfigured
+                ? checkDependency(async () => {
+                    const client = getRedisClient();
+                    if (!client) return false;
+                    return (await client.ping()) === 'PONG';
+                })
+                : Promise.resolve('disabled'),
+        ]);
+
+        const mongoUnavailable = mongodb !== 'up';
+        const redisUnavailable = redis === 'down';
+        const status = mongoUnavailable ? 'error' : redisUnavailable ? 'degraded' : 'ok';
+
+        res.status(mongoUnavailable ? 503 : 200).json({
+            status,
             timestamp: new Date().toISOString(),
+            checks: { mongodb, redis },
         });
     });
 

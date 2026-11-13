@@ -11,6 +11,7 @@ import mongoSanitize from 'express-mongo-sanitize';
 import { apiLimiter } from './shared/middleware/security.middleware.js';
 import { auditMiddleware } from './container.js';
 import errorHandler from './shared/middleware/errorHandler.js';
+import AppError from './shared/errors/AppError.js';
 
 // ── Rutas ──
 import { authRoutes, userRoutes, dashboardRoutes, auditoriaRoutes, profileRoutes } from './container.js';
@@ -22,7 +23,7 @@ if (process.env.NODE_ENV === 'production') {
     app.set('trust proxy', 1); // Confiar en el reverse proxy en producción para express-rate-limit
 }
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 5000;
 
 // ══════════════════════════════════════════════════
 //  MIDDLEWARE GLOBAL
@@ -55,8 +56,8 @@ app.use(auditMiddleware);
 app.use('/api', createApiRouter({ authRoutes, userRoutes, dashboardRoutes, auditoriaRoutes, profileRoutes }));
 
 // ── Ruta no encontrada ──
-app.use((_req, res) => {
-    res.status(404).json({ message: 'Ruta no encontrada.' });
+app.use((_req, _res, next) => {
+    next(new AppError('Ruta no encontrada.', 404, 'ROUTE_NOT_FOUND'));
 });
 
 // ── Manejador de errores centralizado ──

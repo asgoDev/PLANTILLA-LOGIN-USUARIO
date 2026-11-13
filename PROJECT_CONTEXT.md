@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — Plantilla Login & Control de Usuarios
 
-> Contexto global sintetizado. Última actualización: 2026-11-04.
+> Contexto global sintetizado. Última actualización: 2026-11-05.
 > Contrato canónico: [`backend_api_guide.md`](./backend_api_guide.md). Estado: [`MEMORY.md`](./MEMORY.md).
 
 ## 1. Qué es
@@ -27,7 +27,7 @@ No hay multi-tenancy ni scoping por propietario/organización. La autorización 
 
 - El backend aplica `authenticate` y `authorize('admin')` en rutas administrativas.
 - Ocultar un enlace en la UI no es seguridad; toda restricción debe existir en el servidor.
-- Los errores de autorización del middleware responden `403` con `{ "message": ... }` (pendiente de unificar envelope; R-07).
+- Los errores de middleware, rate limit y ruta inexistente usan el envelope `{ success: false, message, code? }` (R-07 resuelto).
 
 ## 3. Arquitectura
 
@@ -71,12 +71,12 @@ frontend/
 │   ├── config/site.config.js       # Identidad de referencia (duplicada en index.html)
 │   ├── hooks/                      # Queries y mutaciones por dominio
 │   ├── lib/queryClient.js          # staleTime, gcTime, retry
-│   ├── pages/                      # Login, Dashboard, Users, Auditoria, Profile, NotFound
+│   ├── pages/                      # Login, Dashboard, Users, Auditoria, Profile, ChangePassword, NotFound
 │   ├── services/                   # axios + servicios por módulo
 │   ├── stores/                     # Zustand: auth, ui, modal
 │   └── validations/                # Esquemas Zod de formularios
 ├── index.html                      # Identidad, fuentes y tema sin FOUC
-├── vite.config.js                  # Proxy /api -> http://localhost:5000
+├── vite.config.js                  # Proxy /api -> VITE_API_PROXY_TARGET o localhost:5000
 └── vercel.json                     # Rewrite SPA
 ```
 
@@ -85,6 +85,7 @@ Flujo: `Componente -> hook TanStack Query -> service axios -> API -> envelope ->
 - El access token viaja en `Authorization` y también puede viajar en cookie `httpOnly`.
 - El refresh token viaja solo por cookie `httpOnly` con path `/api/auth`.
 - El interceptor de axios renueva ante `401`, encola peticiones concurrentes y sincroniza pestañas con `BroadcastChannel`.
+- `GET /api/health` informa estado de MongoDB y Redis; Mongo caído produce `503`, Redis opcional caído marca `degraded`.
 
 ## 4. Modelo de datos
 
@@ -97,6 +98,7 @@ Flujo: `Componente -> hook TanStack Query -> service axios -> API -> envelope ->
 | `fechaNacimiento` | Date, obligatoria, mayor de 18 años en validación de entrada |
 | `email` | String, único, minúsculas |
 | `password` | String, `select: false`, bcrypt 12 rondas |
+| `debeCambiarPassword` | Boolean, default `false`; se activa para admins del seed y usuarios recién creados |
 | `role` | `admin` \| `usuario`, default `usuario` |
 | `estado` | `activo` \| `inactivo`, default `activo` |
 | `telefono` | String opcional, formato venezolano |
@@ -117,7 +119,7 @@ Contrato completo, bodies, respuestas y errores: [`backend_api_guide.md`](./back
 
 | Método | Ruta | Acceso | Propósito |
 |---|---|---|---|
-| GET | `/api/health` | Público | Estado operacional básico |
+| GET | `/api/health` | Público | Estado de MongoDB y Redis |
 | POST | `/api/auth/login` | Público + rate limit | Iniciar sesión |
 | POST | `/api/auth/refresh` | Público + rate limit | Rotar tokens |
 | POST | `/api/auth/logout` | Autenticado | Revocar refresh y limpiar cookies |
@@ -142,15 +144,17 @@ Todas las rutas existen también bajo `/api/v1/...`, excepto `health`.
 ### 6.1 Autenticación
 
 1. `POST /auth/login` valida `identifier` (email o cédula) y password.
-2. El servicio relee al usuario, compara con bcrypt y emite access + refresh.
+2. El servicio relee al usuario, compara con bcrypt y emite access + refresh; el access incluye `pwdChange` a partir del estado del usuario.
 3. El controlador setea cookies y devuelve `user`, `accessToken` y `sessionExpiry`; el refresh no se devuelve en el body.
-4. `POST /auth/refresh` verifica blacklist, valida el JWT, relee al usuario, invalida el token presentado y emite un nuevo par.
-5. `POST /auth/logout` requiere access token, intenta blacklistear el refresh y limpia cookies.
+4. Cuando `debeCambiarPassword` es verdadero, el backend solo permite `/auth/me`, `/auth/logout` y `/profile/password`; el frontend exige `/cambiar-password`.
+5. `POST /auth/refresh` verifica blacklist, valida el JWT, relee al usuario, invalida el token presentado y emite un nuevo par con el estado actual.
+6. `POST /auth/logout` requiere access token, intenta blacklistear el refresh y limpia cookies.
 
 ### 6.2 Usuarios
 
 - Solo `admin`.
-- Listado con `page`, `limit` (default 20, sin máximo validado), `role`, `estado`.
+- Listado con query Zod: `page >= 1`, `limit` entre 1 y 100 (default 20), enums `role` y `estado`.
+- Usuarios recién creados deben cambiar la contraseña en su primer inicio.
 - `DELETE` desactiva; un admin no puede desactivarse a sí mismo por ese endpoint.
 - `PUT` permite cambiar `estado` y `role`; no permite cambiar `cedula` (Zod la descarta). Puede auto-degradarse (R-09).
 
@@ -179,7 +183,8 @@ Todas las rutas existen también bajo `/api/v1/...`, excepto `health`.
 | Ruta | Pantalla | Acceso |
 |---|---|---|
 | `/login` | Login | Público |
-| `/` | Dashboard | Autenticado |
+| `/` | Dashboard | Autenticado; redirige a cambio obligatorio si aplica |
+| `/cambiar-password` | Cambio obligatorio de contraseña | Autenticado |
 | `/usuarios` | Listado de usuarios | `admin` (guarda en página) |
 | `/usuarios/nuevo` | Alta de usuario | `admin` |
 | `/usuarios/:id` | Edición de usuario | `admin` |
@@ -187,7 +192,7 @@ Todas las rutas existen también bajo `/api/v1/...`, excepto `health`.
 | `/perfil` | Perfil y contraseña | Autenticado |
 | `*` | NotFound | Público |
 
-`ProtectedRoute` solo verifica autenticación; las páginas administrativas verifican el rol. Existe un enlace muerto a `/configuracion` en `TopBar` (R-17).
+`ProtectedRoute` verifica autenticación y redirige al cambio obligatorio cuando `debeCambiarPassword` es verdadero; las páginas administrativas verifican el rol. Existe un enlace muerto a `/configuracion` en `TopBar` (R-17).
 
 ## 8. Entorno y operación
 
@@ -211,11 +216,11 @@ pnpm run preview
 
 No hay scripts de test, lint ni typecheck. No hay CI.
 
-Variables de entorno (solo nombres). Backend: `PORT`, `NODE_ENV`, `MONGO_URI`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `JWT_ACCESS_EXPIRES`, `JWT_REFRESH_EXPIRES`, `FRONTEND_URL`, `SEED_NOMBRE`, `SEED_APELLIDO`, `SEED_CEDULA`, `SEED_EMAIL`, `SEED_PASSWORD`, `REDIS_URL`, `REDIS_PASSWORD`, `CACHE_USER_SESSION_TTL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `RENDER`. Frontend: `VITE_API_URL`, `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET`, `VITE_CLOUDINARY_API_KEY`.
+Variables de entorno (solo nombres). Backend: `PORT`, `NODE_ENV`, `MONGO_URI`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `JWT_ACCESS_EXPIRES`, `JWT_REFRESH_EXPIRES`, `FRONTEND_URL`, `SEED_NOMBRE`, `SEED_APELLIDO`, `SEED_CEDULA`, `SEED_EMAIL`, `SEED_PASSWORD`, `REDIS_URL`, `REDIS_PASSWORD`, `CACHE_USER_SESSION_TTL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `RENDER`. Frontend: `VITE_API_URL`, `VITE_API_PROXY_TARGET`, `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET`, `VITE_CLOUDINARY_API_KEY`.
 
 Nunca leer ni pegar valores reales de `.env`. `backend/request.http` también es local, está ignorado y puede contener credenciales de prueba.
 
-Puertos: `server.js` usa `PORT || 3000`; `.env.example` declara 3000; el proxy de Vite apunta a 5000; README y `request.http` asumen 5000. El puerto efectivo depende del `.env` local (R-13).
+Puerto local por defecto: 5000 en backend, `.env.example` y proxy de Vite. `PORT` puede sobrescribirlo y `VITE_API_PROXY_TARGET` cambia el destino del proxy (R-13 resuelto). El `request.http` ignorado no se modifica.
 
 ## 9. Estado actual y límites
 
@@ -226,6 +231,7 @@ Puertos: `server.js` usa `PORT || 3000`; `.env.example` declara 3000; el proxy d
 - No hay retención/TTL de auditoría (H-06 anterior, ahora R-10).
 - El access token se persiste en `localStorage` vía Zustand (R-01).
 - El cambio de contraseña no revoca refresh tokens existentes (R-02).
+- Las instalaciones previas deben rotar manualmente cualquier contraseña de admin de seed conocida; las cuentas existentes no se migran automáticamente (R-04, acción operativa `POR VERIFICAR`).
 - Riesgos completos: [`documentacion/riesgos_pendientes.md`](./documentacion/riesgos_pendientes.md).
 
 > El `PROJECT_CONTEXT.md` anterior fue reescrito el 2026-11-04 para reflejar el código. Su referencia a `AUDIT_ANALYSIS_REPORT.md` no resolvía porque ese archivo no existe; H-06 se conserva como R-10.

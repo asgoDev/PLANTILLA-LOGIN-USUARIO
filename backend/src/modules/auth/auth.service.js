@@ -59,7 +59,11 @@ class AuthService {
             throw new AppError('Credenciales inválidas.', 401, 'INVALID_CREDENTIALS');
         }
 
-        const tokenPayload = { id: user._id, role: user.role };
+        const tokenPayload = {
+            id: user._id,
+            role: user.role,
+            pwdChange: user.debeCambiarPassword === true,
+        };
         const accessToken = generateAccessToken(tokenPayload);
         const refreshToken = generateRefreshToken(tokenPayload);
 
@@ -104,7 +108,11 @@ class AuthService {
 
         await this.invalidateRefreshToken(token);
 
-        const tokenPayload = { id: user._id, role: user.role };
+        const tokenPayload = {
+            id: user._id,
+            role: user.role,
+            pwdChange: user.debeCambiarPassword === true,
+        };
         return {
             accessToken: generateAccessToken(tokenPayload),
             refreshToken: generateRefreshToken(tokenPayload),

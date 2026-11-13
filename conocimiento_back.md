@@ -2,7 +2,7 @@
 
 > Memoria de largo plazo del backend. No es un changelog.
 > Registra decisiones, invariantes, contratos y trampas verificadas.
-> Última revisión: 2026-11-04.
+> Última revisión: 2026-11-05.
 > Contrato HTTP detallado: [`backend_api_guide.md`](./backend_api_guide.md).
 
 ---
@@ -54,22 +54,24 @@ El `errorHandler` también cubre:
 - JSON malformado: `400`.
 - Fallback: `500`; en producción oculta el mensaje interno.
 
-**Trampa verificada:** los rechazos de `authenticate`/`authorize` y el 404 de ruta devuelven solo `{ message }`, sin `success` ni `code`. Ver R-07.
+Los rechazos de `authenticate`/`authorize`, rate limit y 404 pasan por `errorHandler` y usan `{ success: false, message, code? }`. `errors` se conserva para validaciones. Ver R-07.
 
 ### 3.3 DTOs
 
 - `toUserDTO`: `id`, nombre, apellido, cédula, fechaNacimiento, email, role, estado, teléfono, dirección, foto, timestamps.
-- `toSessionUserDTO`: `id`, nombre, apellido, email, role, foto.
+- `toSessionUserDTO`: `id`, nombre, apellido, email, role, foto y `debeCambiarPassword`.
 - `toAuditoriaDTO`: normaliza `_id` a `id`, `usuario_id` a objeto `usuario` o ID, y conserva contexto HTTP.
 - `paginatedResponse` y `successResponse` son los únicos constructores de envelope exitoso.
 
 ## 4. Autenticación y sesión
 
 - Login acepta `identifier` (email o cédula `V-`/`E-` con 6 a 9 dígitos) y password mínimo 8.
+- El seed requiere `SEED_PASSWORD` fuerte y no acepta los defaults conocidos anteriores; el admin del seed y todo usuario recién creado debe cambiarla al primer login.
+- Mientras `pwdChange` sea verdadero, el servidor solo permite `GET /auth/me`, `POST /auth/logout` y `PUT /profile/password`; el cambio quita `debeCambiarPassword` y el frontend cierra sesión.
 - El servicio hace `comparePassword` incluso si el usuario no existe, usando un hash dummy, para reducir enumeración por tiempo.
 - Usuario inactivo: `403 ACCOUNT_DISABLED`; credenciales inválidas: `401 INVALID_CREDENTIALS`.
 - **Trampa:** el estado `inactivo` se comprueba antes de validar la contraseña, así que un identificador válido revela que la cuenta está desactivada (R-22).
-- JWT payload: `{ id, role }`.
+- JWT payload: `{ id, role, pwdChange }`; el último claim refleja el estado actual de cambio obligatorio.
 - Access token: 15 min por defecto (`JWT_ACCESS_EXPIRES`).
 - Refresh token: 8 h por defecto (`JWT_REFRESH_EXPIRES`).
 - Cookies:
@@ -101,6 +103,7 @@ El `errorHandler` también cubre:
 - `User.cedula` y `User.email` son únicos.
 - `cedula` se normaliza a mayúsculas y no está en el schema de actualización; el backend la descarta si el cliente la envía.
 - `password` tiene `select: false`; el pre-save hook hashea con bcrypt 12 rondas.
+- `debeCambiarPassword` es booleano y default `false`; no se acepta desde bodies de usuario. Las cuentas preexistentes no se migran automáticamente.
 - `toJSON` elimina el password como segunda barrera.
 - `DELETE /users/:id` es soft delete (`estado = 'inactivo'`); no borra documentos.
 - Un admin no puede desactivarse a sí mismo por `DELETE`, pero sí puede hacerlo por `PUT` cambiando `estado` o `role` (R-09).
@@ -116,7 +119,7 @@ El `errorHandler` también cubre:
 - `profile` permite actualizar nombre, apellido, email, teléfono, dirección y foto; el servicio aplica whitelist de campos.
 - El cambio de contraseña exige `currentPassword`, valida fortaleza de `newPassword` y coincidencia con `confirmPassword`.
 - `helmet`, `express-mongo-sanitize`, CORS con credenciales y límites de body están activos.
-- Los query params de `/users` no pasan por Zod: `page` y `limit` no tienen máximo ni validación estricta (R-05).
+- `/users` valida query con Zod: `page` entero >= 1, `limit` entero de 1 a 100, y enums para `role`/`estado`; el resultado validado vive en `req.validatedQuery` (R-05).
 - El filtro `usuario_id` de auditoría escapa caracteres de regex antes de buscar por nombre, email o cédula.
 
 ## 8. Auditoría y trazabilidad
@@ -138,10 +141,12 @@ El `errorHandler` también cubre:
 - En producción se activa `trust proxy` para que el rate limit vea la IP real detrás del proxy.
 - CORS usa un único `FRONTEND_URL` y `credentials: true`.
 - Redis es opcional; su caída no debe tumbar la API.
+- `GET /api/health` comprueba MongoDB y Redis en paralelo, con timeout de 2 s; Redis es opcional (`disabled` si no está configurado, `degraded` si falla) y MongoDB caído responde 503.
+- Puerto local por defecto: `PORT=5000`; `PORT` prevalece si el entorno lo inyecta.
 - **Riesgo:** cookies `sameSite: 'none'` + fallback de access token por cookie, sin token CSRF (R-03).
 - **Riesgo:** el access token se persiste en `localStorage` desde el frontend (R-01).
 - **Riesgo:** los cambios de contraseña no revocan refresh tokens existentes (R-02).
-- **Riesgo:** el seed tiene una contraseña por defecto conocida si faltan variables de entorno (R-04).
+- **R-04:** el seed exige contraseña fuerte y las cuentas nuevas fuerzan cambio; rotación de cuentas preexistentes queda `POR VERIFICAR`.
 
 ## 10. Convenciones de código
 
@@ -180,16 +185,17 @@ Nunca leer, imprimir ni commitear valores de `.env`. `request.http` está ignora
 | R-01 | Access token persistido en `localStorage` |
 | R-02 | Cambio/reset de contraseña no revoca refresh tokens |
 | R-03 | CSRF posible por cookie + `sameSite: 'none'` |
-| R-04 | Seed con password por defecto si faltan env |
-| R-05 | `/users` sin máximo de `limit` ni validación de query |
+| R-04 | Seed exige contraseña fuerte; las cuentas nuevas fuerzan cambio. Rotación preexistente: `POR VERIFICAR` |
+| R-05 | Resuelto: query de `/users` validada por Zod y `limit` máximo 100 |
 | R-06 | Auditoría registra `V1` en rutas versionadas |
-| R-07 | Errores de middleware fuera del envelope |
+| R-07 | Resuelto: errores operacionales, middleware, rate limit y 404 comparten envelope |
 | R-08 | Rotación de refresh no atómica |
 | R-09 | Auto-degradación/desactivación vía `PUT /users/:id` |
 | R-10 | Auditoría con PII y sin retención |
 | R-11 | Foto de perfil sin validación de URL/tamaño |
 | R-12 | Sin tests, lint ni CI |
-| R-13 | Puertos de desarrollo inconsistentes (3000/5000) |
+| R-13 | Resuelto: backend y proxy local usan 5000; `VITE_API_PROXY_TARGET` permite configurar el destino |
+| R-18 | Readiness en `/api/health`: Mongo obligatorio y Redis opcional |
 | R-14 | `request.http` local con credenciales de prueba |
 | R-15 | TTL de blacklist Mongo fijo en 8 h |
 | R-22 | Login revela cuenta desactivada antes de validar contraseña |

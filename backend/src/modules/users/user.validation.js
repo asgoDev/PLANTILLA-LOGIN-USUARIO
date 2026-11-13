@@ -42,7 +42,7 @@ const email = z
   .toLowerCase()
   .email("Correo electrónico inválido");
 
-const password = z
+export const userPasswordSchema = z
   .string({ required_error: "La contraseña es requerida" })
   .min(8, "La contraseña debe tener al menos 8 caracteres")
   .regex(/[a-z]/, "La contraseña debe contener al menos una letra minúscula")
@@ -83,7 +83,7 @@ export const createUserSchema = z.object({
   cedula,
   fechaNacimiento,
   email,
-  password,
+  password: userPasswordSchema,
   role: role.optional(),
   telefono,
   direccion,
@@ -101,7 +101,7 @@ export const updateUserSchema = z
     apellido: apellido.optional(),
     fechaNacimiento: fechaNacimiento.optional(),
     email: email.optional(),
-    password: password.optional(),
+    password: userPasswordSchema.optional(),
     role: role.optional(),
     telefono,
     direccion,
@@ -110,3 +110,13 @@ export const updateUserSchema = z
   .refine((data) => Object.keys(data).length > 0, {
     message: "Debe enviar al menos un campo para actualizar",
   });
+
+/**
+ * Query validada para el listado administrativo de usuarios.
+ */
+export const listUsersQuerySchema = z.object({
+  page: z.coerce.number().int().safe().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  role: role.optional(),
+  estado: estado.optional(),
+});

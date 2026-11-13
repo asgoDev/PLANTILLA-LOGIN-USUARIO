@@ -30,9 +30,9 @@ export default function LoginPage() {
         identifier = `V-${identifier}`;
       }
 
-      await login(identifier, data.password);
+      const session = await login(identifier, data.password);
       toast.success('¡Bienvenido al sistema!');
-      navigate('/', { replace: true });
+      navigate(session.user.debeCambiarPassword ? '/cambiar-password' : '/', { replace: true });
     } catch (error) {
       const message =
         error.response?.data?.message || 'Error al iniciar sesión';

@@ -49,6 +49,7 @@ export function toSessionUserDTO(user) {
     email:      user.email,
     role:       user.role,
     fotoPerfil: user.fotoPerfil ?? null,
+    debeCambiarPassword: user.debeCambiarPassword === true,
   };
 }
 

@@ -2,7 +2,7 @@
 
 > Memoria de largo plazo del frontend. No es un changelog.
 > Registra decisiones, convenciones y trampas verificadas.
-> Última revisión: 2026-11-04.
+> Última revisión: 2026-11-05.
 > Contexto global: [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md).
 
 ---
@@ -27,7 +27,7 @@ src/
 ├── config/site.config.js       # Identidad de referencia
 ├── hooks/                      # useUserQueries, useAuditoriaQueries, useDashboardQueries, useProfileQueries
 ├── lib/queryClient.js
-├── pages/                      # Login, Dashboard, Users, Auditoria, Profile, NotFound
+├── pages/                      # Login, Dashboard, Users, Auditoria, Profile, ChangePassword, NotFound
 ├── services/                   # api + servicios por módulo
 ├── stores/                     # authStore, uiStore, modalStore, userStore, auditoriaStore
 └── validations/                # auth, user, profile
@@ -53,7 +53,7 @@ Invalidaciones:
 
 - Crear/actualizar/eliminar usuario: `['users']`; al actualizar también el detalle.
 - Actualizar perfil o foto: `['profile']` y sincronización manual con `authStore.user`.
-- Cambio de contraseña: no invalida queries; el componente cierra sesión tras un countdown.
+- Cambio de contraseña: no invalida queries; el perfil conserva su countdown y el flujo obligatorio cierra sesión inmediatamente.
 
 Configuración global (`lib/queryClient.js`): `staleTime` 5 min, `gcTime` 10 min, `retry` 1, `refetchOnWindowFocus: false`.
 
@@ -77,9 +77,11 @@ Configuración global (`lib/queryClient.js`): `staleTime` 5 min, `gcTime` 10 min
   - notifica a otras pestañas con `BroadcastChannel('auth-refresh')`;
   - reintenta la petición original.
 - Si el refresh falla, limpia auth, notifica logout y redirige a `/login`.
+- Ante `403 PASSWORD_CHANGE_REQUIRED`, el interceptor redirige a `/cambiar-password` como respaldo de la guarda visual.
 - `App.jsx` verifica la sesión al montar, cada 5 min y al recuperar foco. Si `sessionExpiry` ya pasó, hace logout.
-- `ProtectedRoute` solo comprueba `isAuthenticated`; no valida rol.
-- **Trampa:** el intervalo de `App.jsx` captura `sessionExpiry` en un closure y no lo incluye en las dependencias; puede usar un valor viejo tras un refresh (R-16).
+- El intervalo lee `sessionExpiry` desde `useAuthStore.getState()` en cada comprobación; no captura una expiración anterior (R-16 resuelto).
+- `ProtectedRoute` comprueba autenticación y redirige a `/cambiar-password` cuando `user.debeCambiarPassword` es verdadero; la autorización por rol sigue en las páginas y el backend.
+- `/cambiar-password` usa el schema y mutation de cambio de contraseña; al completar, cierra sesión y requiere nuevo login.
 
 ## 4. Formularios y validación
 
@@ -107,7 +109,8 @@ Configuración global (`lib/queryClient.js`): `staleTime` 5 min, `gcTime` 10 min
 | Ruta | Componente | Guarda |
 |---|---|---|
 | `/login` | LoginPage | Público; redirige si autenticado |
-| `/` | DashboardPage | Autenticado |
+| `/` | DashboardPage | Autenticado; redirige al cambio obligatorio si aplica |
+| `/cambiar-password` | ChangePasswordPage | Autenticado |
 | `/usuarios` | UsersPage | `admin` dentro de la página |
 | `/usuarios/nuevo` | UserFormPage | `admin` |
 | `/usuarios/:id` | UserFormPage | `admin` |
@@ -143,6 +146,7 @@ Configuración global (`lib/queryClient.js`): `staleTime` 5 min, `gcTime` 10 min
 
 - No se guarda el refresh token en el store ni en `localStorage`; sí el access token, que es el riesgo R-01.
 - El interceptor no debe desactivarse ni duplicarse en servicios.
+- En desarrollo, `VITE_API_URL` queda vacío y Vite proxifica `/api` a `VITE_API_PROXY_TARGET` (default `http://localhost:5000`).
 - No construir URLs absolutas de API en componentes; usar `services/`.
 - No confiar en ocultar botones: el backend aplica autorización.
 - Cloudinary se usa con preset unsigned; `VITE_CLOUDINARY_API_KEY` está declarada en `.env.example` pero el código no la usa. Es deuda menor de configuración, no un secreto.
@@ -179,10 +183,10 @@ No hay `test`, `lint` ni `typecheck`. La verificación mínima antes de cerrar e
 |---|---|
 | R-01 | `accessToken` persistido en `localStorage` |
 | R-03 | CSRF posible si el backend acepta cookie en mutaciones |
-| R-07 | Errores de middleware no siguen el envelope |
+| R-07 | Resuelto: errores de middleware siguen el envelope estándar |
 | R-11 | Foto en modo maqueta guarda Data URL base64 |
-| R-13 | Proxy de Vite a 5000 vs. puerto por defecto 3000 |
-| R-16 | `sessionExpiry` viejo en el intervalo de `App.jsx` |
+| R-13 | Resuelto: proxy usa `VITE_API_PROXY_TARGET`, default localhost:5000 |
+| R-16 | Resuelto: el intervalo consulta la expiración vigente del store |
 | R-17 | Enlace muerto a `/configuracion` |
 | R-20 | `site.config.js` duplicado en `index.html` |
 

@@ -1,6 +1,6 @@
 # Regla Backend — Plantilla Login & Control de Usuarios
 
-> Obligatoria para cualquier cambio en `backend/`. Última revisión: 2026-11-04.
+> Obligatoria para cualquier cambio en `backend/`. Última revisión: 2026-11-05.
 > Conflicto: instrucción del usuario > esta regla > [`AGENTS.md`](../../AGENTS.md) > código existente.
 > Detalle durable: [`conocimiento_back.md`](../../conocimiento_back.md). Contrato: [`backend_api_guide.md`](../../backend_api_guide.md).
 
@@ -52,11 +52,11 @@
 ## 6. Validación y errores
 
 - Todo body nuevo o modificado pasa por Zod en la ruta con `validate(schema)`.
-- Valida también query params nuevos; el listado de usuarios es una deuda conocida (R-05).
+- Valida también query params con Zod; el listado de usuarios ya usa `listUsersQuerySchema` (R-05 resuelto).
 - Los errores esperados se lanzan como `AppError(message, statusCode, code)`.
 - No devuelvas stack, consultas Mongo ni detalles internos en producción.
 - Mantén el envelope `{ success, message?, data, pagination? }` en respuestas exitosas.
-- No agregues un formato de error alternativo; si necesitas uno, primero corrige R-07 y documenta.
+- No agregues un formato de error alternativo; canaliza los errores por `AppError` y `errorHandler` (R-07 resuelto).
 
 ## 7. Autenticación y seguridad
 

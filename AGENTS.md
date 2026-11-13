@@ -2,7 +2,7 @@
 
 > **Puerta de entrada obligatoria** para agentes y desarrolladores.
 > **Regla de oro:** si el código y la documentación discrepan, la verdad es el código. La documentación se corrige antes de cerrar la tarea.
-> **Última revisión:** 2026-11-04.
+> **Última revisión:** 2026-11-05.
 > Este archivo contiene reglas transversales e índice. El detalle operativo vive en `.agents/rules/`; el estado vive en `MEMORY.md`; el contrato vive en `backend_api_guide.md`.
 
 ---
@@ -66,7 +66,7 @@ No hay multi-tenancy ni scoping por organización/propietario. No inventes roles
 - Ocultar un botón o una ruta en el frontend no es seguridad.
 - Usa `403` para acceso denegado y `404` para recurso inexistente.
 - No confíes en `role` enviado por el body; se lee del JWT.
-- Revisa los riesgos R-03 (CSRF), R-07 (envelope de error) y R-09 (auto-gestión de admin).
+- Revisa los riesgos R-03 (CSRF) y R-09 (auto-gestión de admin); R-07 ya usa el envelope central.
 
 ### 3.3 Datos y borrado
 
@@ -78,7 +78,8 @@ No hay multi-tenancy ni scoping por organización/propietario. No inventes roles
 
 ### 3.4 Autenticación y sesión
 
-- JWT: payload `{ id, role }`; access 15 min, refresh 8 h (configurables por env).
+- JWT: payload `{ id, role, pwdChange }`; access 15 min, refresh 8 h (configurables por env). `pwdChange` refleja `User.debeCambiarPassword`.
+- El admin del seed y todo usuario recién creado debe cambiar su contraseña al primer login. Mientras `pwdChange` sea verdadero, el servidor solo permite `GET /auth/me`, `POST /auth/logout` y `PUT /profile/password`; las cuentas existentes no se migran automáticamente.
 - Refresh en cookie `httpOnly` path `/api/auth`; el login no lo devuelve en el body.
 - La rotación invalida el token presentado en Redis y MongoDB.
 - `auth/me` se cachea 300 s por defecto.
@@ -89,7 +90,8 @@ No hay multi-tenancy ni scoping por organización/propietario. No inventes roles
 - Zod valida el body en la ruta con `validate(schema)`; el service recibe datos saneados.
 - Los errores operacionales usan `AppError(message, statusCode, code)` y el `errorHandler` central.
 - Los DTO normalizan `_id` a `id`; no devuelvas documentos Mongoose crudos.
-- **Deuda:** middleware y 404 no siguen el envelope estándar (R-07); no inventes un tercer formato.
+- Middleware, rate limit y 404 usan `{ success:false, message, code? }` mediante `AppError`/`errorHandler` (R-07 resuelto).
+- `GET /users` valida su query con Zod: `page >= 1`, `limit` 1–100, `role` y `estado` enum (R-05 resuelto).
 - La validación del frontend es UX, no una garantía de seguridad.
 
 ### 3.6 Auditoría

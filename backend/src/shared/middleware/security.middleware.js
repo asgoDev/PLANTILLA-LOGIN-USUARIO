@@ -1,6 +1,7 @@
 import rateLimit from 'express-rate-limit';
 import { RedisStore } from 'rate-limit-redis';
 import { getRedisClient } from '../../infrastructure/redis/redis.client.js';
+import AppError from '../errors/AppError.js';
 
 /**
  * Crea el store para el rate limiter.
@@ -24,8 +25,12 @@ const createStore = (prefix) => {
 export const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutos
     max: 200, // Límite de 200 peticiones por IP
-    message: {
-        message: 'Demasiadas peticiones desde esta IP. Por favor intente de nuevo más tarde.',
+    handler: (_req, _res, next) => {
+        next(new AppError(
+            'Demasiadas peticiones desde esta IP. Por favor intente de nuevo más tarde.',
+            429,
+            'RATE_LIMITED'
+        ));
     },
     standardHeaders: true, // Devuelve información del límite en las cabeceras `RateLimit-*`
     legacyHeaders: false, // Deshabilita las cabeceras `X-RateLimit-*` antiguas
@@ -39,8 +44,12 @@ export const apiLimiter = rateLimit({
 export const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutos
     max: 10, // Límite de 10 intentos de inicio de sesión por IP
-    message: {
-        message: 'Demasiados intentos de inicio de sesión. Por favor intente de nuevo en 15 minutos.',
+    handler: (_req, _res, next) => {
+        next(new AppError(
+            'Demasiados intentos de inicio de sesión. Por favor intente de nuevo en 15 minutos.',
+            429,
+            'RATE_LIMITED'
+        ));
     },
     standardHeaders: true,
     legacyHeaders: false,
@@ -55,8 +64,12 @@ export const authLimiter = rateLimit({
 export const passwordChangeLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutos
     max: 5,
-    message: {
-        message: 'Demasiados intentos de cambio de contraseña. Por favor intente de nuevo en 15 minutos.',
+    handler: (_req, _res, next) => {
+        next(new AppError(
+            'Demasiados intentos de cambio de contraseña. Por favor intente de nuevo en 15 minutos.',
+            429,
+            'RATE_LIMITED'
+        ));
     },
     standardHeaders: true,
     legacyHeaders: false,

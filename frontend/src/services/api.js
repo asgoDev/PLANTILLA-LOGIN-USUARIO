@@ -90,6 +90,13 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
+    if (error.response?.status === 403 && error.response.data?.code === 'PASSWORD_CHANGE_REQUIRED') {
+      if (window.location.pathname !== '/cambiar-password') {
+        window.location.replace('/cambiar-password');
+      }
+      return Promise.reject(error);
+    }
+
     // Si es 401 y no es un retry ni la ruta de refresh/login/logout
     if (
       error.response?.status === 401 &&

@@ -11,11 +11,11 @@ import UsersPage from './pages/Users/UsersPage';
 import UserFormPage from './pages/Users/UserFormPage';
 import AuditoriaPage from './pages/Auditoria/AuditoriaPage';
 import ProfilePage from './pages/Profile/ProfilePage';
+import ChangePasswordPage from './pages/Profile/ChangePasswordPage';
 
 function App() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const isCheckingAuth = useAuthStore((s) => s.isCheckingAuth);
-  const sessionExpiry = useAuthStore((s) => s.sessionExpiry);
   const checkAuth = useAuthStore((s) => s.checkAuth);
   const theme = useUiStore((s) => s.theme);
 
@@ -23,6 +23,7 @@ function App() {
     if (!isAuthenticated) return;
 
     const verifySession = async (silent = false) => {
+      const sessionExpiry = useAuthStore.getState().sessionExpiry;
       if (!sessionExpiry || Date.now() > Number(sessionExpiry)) {
         await useAuthStore.getState().logout();
         return;
@@ -83,6 +84,7 @@ function App() {
       />
 
       <Route element={<ProtectedRoute />}>
+        <Route path="cambiar-password" element={<ChangePasswordPage />} />
         <Route element={<AppLayout />}>
           <Route index element={<DashboardPage />} />
           <Route path="usuarios" element={<UsersPage />} />

@@ -1,6 +1,6 @@
 # Regla Frontend — Plantilla Login & Control de Usuarios
 
-> Obligatoria para cualquier cambio en `frontend/`. Última revisión: 2026-11-04.
+> Obligatoria para cualquier cambio en `frontend/`. Última revisión: 2026-11-05.
 > Conflicto: instrucción del usuario > esta regla > [`AGENTS.md`](../../AGENTS.md) > código existente.
 > Detalle durable: [`conocimiento_front.md`](../../conocimiento_front.md). Contexto: [`PROJECT_CONTEXT.md`](../../PROJECT_CONTEXT.md).
 
@@ -53,7 +53,7 @@ Si añades una query key, documéntala aquí y en `conocimiento_front.md`.
 - `ProtectedRoute` solo valida autenticación; las páginas administrativas validan rol.
 - No confíes en ocultar un botón: la autorización real está en el backend.
 - Mantén `sessionExpiry` sincronizado con la respuesta del servidor; no lo inventes.
-- Si tocas `App.jsx`, revisa el closure de `sessionExpiry` (R-16).
+- Si tocas `App.jsx`, confirma que cada comprobación lea el `sessionExpiry` vigente desde Zustand (R-16 resuelto).
 
 ## 5. Formularios y errores
 

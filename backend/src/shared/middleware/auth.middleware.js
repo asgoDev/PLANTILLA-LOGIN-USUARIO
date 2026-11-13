@@ -1,4 +1,16 @@
 import { verifyAccessToken } from '../../infrastructure/jwt/jwt.utils.js';
+import AppError from '../errors/AppError.js';
+
+const isAllowedDuringPasswordChange = (req) => {
+    const pathname = req.originalUrl.split('?')[0].replace(/\/+$/, '') || '/';
+    const normalizedPath = pathname.replace(/^\/api\/v1(?=\/)/, '/api');
+
+    return (
+        (req.method === 'GET' && normalizedPath === '/api/auth/me') ||
+        (req.method === 'POST' && normalizedPath === '/api/auth/logout') ||
+        (req.method === 'PUT' && normalizedPath === '/api/profile/password')
+    );
+};
 
 /**
  * Middleware de autenticación.
@@ -20,15 +32,29 @@ export const authenticate = (req, res, next) => {
     }
 
     if (!token) {
-        return res.status(401).json({ message: 'Acceso denegado. No se proporcionó token.' });
+        return next(new AppError(
+            'Acceso denegado. No se proporcionó token.',
+            401,
+            'AUTH_TOKEN_MISSING'
+        ));
     }
 
     try {
         const decoded = verifyAccessToken(token);
         req.user = decoded; // { id, role, iat, exp }
+
+        if (decoded.pwdChange && !isAllowedDuringPasswordChange(req)) {
+            return next(new AppError(
+                'Debe cambiar su contraseña antes de continuar.',
+                403,
+                'PASSWORD_CHANGE_REQUIRED'
+            ));
+        }
+
         next();
     } catch (error) {
-        return res.status(401).json({ message: 'Token inválido o expirado.' });
+        if (error instanceof AppError) return next(error);
+        return next(new AppError('Token inválido o expirado.', 401, 'AUTH_TOKEN_INVALID'));
     }
 };
 
@@ -42,9 +68,11 @@ export const authenticate = (req, res, next) => {
 export const authorize = (...allowedRoles) => {
     return (req, res, next) => {
         if (!req.user || !allowedRoles.includes(req.user.role)) {
-            return res.status(403).json({
-                message: 'No tiene permisos para realizar esta acción.',
-            });
+            return next(new AppError(
+                'No tiene permisos para realizar esta acción.',
+                403,
+                'FORBIDDEN'
+            ));
         }
         next();
     };

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { authenticate, authorize } from "../../shared/middleware/auth.middleware.js";
-import validate from "../../shared/middleware/validate.js";
-import { createUserSchema, updateUserSchema } from "./user.validation.js";
+import validate, { validateQuery } from "../../shared/middleware/validate.js";
+import { createUserSchema, listUsersQuerySchema, updateUserSchema } from "./user.validation.js";
 
 const createUserRoutes = (userController) => {
   const router = Router();
@@ -9,7 +9,7 @@ const createUserRoutes = (userController) => {
   router.use(authenticate);
   router.use(authorize("admin"));
 
-  router.get("/", (req, res, next) => userController.getUsers(req, res, next));
+  router.get("/", validateQuery(listUsersQuerySchema), (req, res, next) => userController.getUsers(req, res, next));
   router.get("/:id", (req, res, next) => userController.getUserById(req, res, next));
   router.post("/", validate(createUserSchema), (req, res, next) => userController.createUser(req, res, next));
   router.put("/:id", validate(updateUserSchema), (req, res, next) => userController.updateUser(req, res, next));

@@ -1,6 +1,6 @@
 # Guía de API — Plantilla Login & Control de Usuarios
 
-> Contrato HTTP vigente. Última actualización: 2026-11-04.
+> Contrato HTTP vigente. Última actualización: 2026-11-05.
 > Fuente de verdad: el código de `backend/src/`. Si este documento discrepa, se corrige el documento.
 > Contexto del sistema: [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md).
 
@@ -10,7 +10,7 @@
 
 ### 1.1 URL base y versionado
 
-- Base local: `http://localhost:<PORT>/api`. El puerto efectivo depende de `PORT`; el proxy de Vite asume 5000 y el código usa 3000 por defecto (R-13).
+- Base local: `http://localhost:5000/api` por defecto. `PORT` puede sobrescribir el puerto del backend; el proxy de Vite usa `VITE_API_PROXY_TARGET` o `http://localhost:5000`.
 - Producción: la URL configurada en `VITE_API_URL`, terminada en `/api`.
 - `/api/v1/...` es la versión explícita.
 - `/api/...` es el alias "latest" de v1.
@@ -93,7 +93,7 @@ Error estándar del `errorHandler`:
 }
 ```
 
-`errors` solo aparece en errores de validación. Los rechazos de `authenticate`, `authorize`, rate limit y el 404 de ruta devuelven solo `{ "message": "..." }` (R-07).
+`errors` solo aparece en errores de validación. Los rechazos de `authenticate`, `authorize`, rate limit y el 404 de ruta usan también este envelope estándar (R-07 resuelto).
 
 ### 1.6 Rate limits
 
@@ -113,16 +113,22 @@ Con Redis disponible se usa `rate-limit-redis`; sin Redis, memoria del proceso.
 
 - **Acceso:** público.
 - **Versión:** solo sin versionar; `/api/v1/health` no existe.
-- **Respuesta 200:**
+- **Respuesta 200:** MongoDB está disponible; Redis aparece como `up`, `disabled` o `down`.
 
 ```json
 {
   "status": "ok",
-  "timestamp": "2026-11-04T12:00:00.000Z"
+  "timestamp": "<fecha ISO 8601>",
+  "checks": {
+    "mongodb": "up",
+    "redis": "disabled"
+  }
 }
 ```
 
-No comprueba MongoDB ni Redis (R-18).
+- **HTTP 200:** MongoDB está disponible. Si Redis está configurado pero no responde, `status` es `degraded`; si Redis no está configurado, figura como `disabled`.
+- **HTTP 503:** MongoDB no responde; `status` es `error`.
+- Comprueba MongoDB y Redis en paralelo, con timeout de 2 segundos por dependencia. No expone mensajes, hosts ni credenciales.
 
 ---
 
@@ -152,7 +158,8 @@ No comprueba MongoDB ni Redis (R-18).
       "apellido": "Ejemplo",
       "email": "usuario@example.com",
       "role": "admin",
-      "fotoPerfil": null
+      "fotoPerfil": null,
+      "debeCambiarPassword": false
     },
     "accessToken": "<jwt>",
     "sessionExpiry": 1762344000000
@@ -161,7 +168,8 @@ No comprueba MongoDB ni Redis (R-18).
 ```
 
 - **Efectos:** setea las tres cookies descritas.
-- **Errores:** `400` validación Zod; `401 INVALID_CREDENTIALS`; `403 ACCOUNT_DISABLED`; `429` rate limit.
+- **Errores:** `400` validación Zod; `401 INVALID_CREDENTIALS`; `403 ACCOUNT_DISABLED`; `429 RATE_LIMITED`.
+- **Cambio obligatorio:** el admin del seed y los usuarios creados por un admin reciben `debeCambiarPassword: true`. Hasta completar `PUT /profile/password`, el access token solo permite `GET /auth/me`, `POST /auth/logout` y `PUT /profile/password`; el servidor rechaza las demás rutas protegidas con `403 PASSWORD_CHANGE_REQUIRED`.
 
 ### 3.2 `POST /api/auth/refresh`
 
@@ -183,7 +191,7 @@ No comprueba MongoDB ni Redis (R-18).
 ```
 
 - **Efectos:** setea cookies nuevas.
-- **Errores:** `401 MISSING_REFRESH_TOKEN`, `401 REVOKED_REFRESH_TOKEN`, `401 INVALID_REFRESH_TOKEN`, `401 USER_UNAVAILABLE`; `429`.
+- **Errores:** `401 MISSING_REFRESH_TOKEN`, `401 REVOKED_REFRESH_TOKEN`, `401 INVALID_REFRESH_TOKEN`, `401 USER_UNAVAILABLE`; `429 RATE_LIMITED`.
 - **Trampa:** si la rotación falla después de invalidar, el cliente debe volver a iniciar sesión.
 
 ### 3.3 `POST /api/auth/logout`
@@ -201,7 +209,7 @@ No comprueba MongoDB ni Redis (R-18).
 }
 ```
 
-- **Errores:** `401` si falta o es inválido el access token.
+- **Errores:** `401 AUTH_TOKEN_MISSING` si falta el access token; `401 AUTH_TOKEN_INVALID` si es inválido o expiró.
 - **Trampa:** si la escritura en blacklist falla, el controlador loguea el error y responde éxito (R-19).
 
 ### 3.4 `GET /api/auth/me`
@@ -219,13 +227,14 @@ No comprueba MongoDB ni Redis (R-18).
     "apellido": "Ejemplo",
     "email": "usuario@example.com",
     "role": "admin",
-    "fotoPerfil": null
+    "fotoPerfil": null,
+    "debeCambiarPassword": false
   }
 }
 ```
 
-- **Errores:** `401`; `404 USER_NOT_FOUND`.
-- No incluye cédula, estado, fecha de nacimiento ni timestamps.
+- **Errores:** `401 AUTH_TOKEN_MISSING`/`AUTH_TOKEN_INVALID`; `404 USER_NOT_FOUND`.
+- No incluye cédula, estado, fecha de nacimiento ni timestamps. `debeCambiarPassword` indica si la sesión está restringida al flujo de cambio obligatorio.
 
 ---
 
@@ -259,19 +268,19 @@ Todos los endpoints requieren `authenticate` + `authorize('admin')`.
 
 | Parámetro | Tipo | Default | Regla |
 |---|---|---|---|
-| `page` | number | 1 | Sin validación Zod; negativos/NaN no están protegidos |
-| `limit` | number | 20 | **Sin máximo**; puede pedirse un valor arbitrario (R-05) |
+| `page` | entero | 1 | Mínimo 1; se valida con Zod |
+| `limit` | entero | 20 | Entre 1 y 100 |
 | `role` | string | — | `admin` o `usuario` |
 | `estado` | string | — | `activo` o `inactivo` |
 
 - **Respuesta 200:** envelope paginado con array de DTO de usuario.
 - **Orden:** `createdAt` descendente.
-- **Errores:** `401`, `403`.
+- **Errores:** `400` validación de query; `401 AUTH_TOKEN_MISSING`/`AUTH_TOKEN_INVALID`; `403 FORBIDDEN`.
 
 ### 4.2 `GET /api/users/:id`
 
 - **Respuesta 200:** `{ success: true, data: <DTO> }`.
-- **Errores:** `400 INVALID_USER_ID`; `404 USER_NOT_FOUND`.
+- **Errores:** `400 INVALID_USER_ID`; `401 AUTH_TOKEN_MISSING`/`AUTH_TOKEN_INVALID`; `403 FORBIDDEN`; `404 USER_NOT_FOUND`.
 
 ### 4.3 `POST /api/users`
 
@@ -291,20 +300,21 @@ Todos los endpoints requieren `authenticate` + `authorize('admin')`.
 | `estado` | string | No | `activo` \| `inactivo`; default `activo` |
 
 - **Respuesta 201:** `{ success: true, message: "Usuario creado exitosamente", data: <DTO> }`.
-- **Errores:** `400` validación; `409` cédula/email duplicado.
+- **Errores:** `400` validación; `401 AUTH_TOKEN_MISSING`/`AUTH_TOKEN_INVALID`; `403 FORBIDDEN`; `409` cédula/email duplicado.
+- **Efecto:** el usuario nuevo debe cambiar la contraseña en su primer inicio de sesión.
 
 ### 4.4 `PUT /api/users/:id`
 
 - **Body:** todos los campos de creación son opcionales, excepto `cedula`, que no está permitida y Zod la descarta. Debe enviarse al menos un campo. `password` es opcional y, si se envía, se hashea con el hook del modelo.
 - **Respuesta 200:** `{ success: true, message: "Usuario actualizado exitosamente", data: <DTO> }`.
-- **Errores:** `400` validación o ID inválido; `404`; `409` duplicado.
+- **Errores:** `400` validación o ID inválido; `401 AUTH_TOKEN_MISSING`/`AUTH_TOKEN_INVALID`; `403 FORBIDDEN`; `404`; `409` duplicado.
 - **Trampa:** permite cambiar `role` y `estado` del propio admin; solo `DELETE` protege la auto-desactivación (R-09).
 
 ### 4.5 `DELETE /api/users/:id`
 
 - **Efecto:** soft delete; setea `estado = 'inactivo'`.
 - **Respuesta 200:** `{ success: true, message: "Usuario desactivado exitosamente", data: <DTO> }`.
-- **Errores:** `400 SELF_DEACTIVATION` si el ID es el usuario autenticado; `400 INVALID_USER_ID`; `404 USER_NOT_FOUND`.
+- **Errores:** `400 SELF_DEACTIVATION` si el ID es el usuario autenticado; `400 INVALID_USER_ID`; `401 AUTH_TOKEN_MISSING`/`AUTH_TOKEN_INVALID`; `403 FORBIDDEN`; `404 USER_NOT_FOUND`.
 - No borra el documento ni revoca refresh tokens existentes.
 
 ---
@@ -446,9 +456,9 @@ Requiere autenticación; no requiere rol admin.
 | `confirmPassword` | string | Sí | Igual a `newPassword` |
 
 - **Respuesta 200:** `{ success: true, message: "Contraseña actualizada exitosamente", data: null }`.
-- **Errores:** `400` validación; `401 INVALID_CURRENT_PASSWORD`; `404 USER_NOT_FOUND`; `429`.
-- **Efecto:** invalida el cache de sesión. No revoca refresh tokens existentes (R-02).
-- **UI:** el frontend cierra sesión tras un countdown de 5 segundos.
+- **Errores:** `400` validación; `401 INVALID_CURRENT_PASSWORD`; `404 USER_NOT_FOUND`; `429 RATE_LIMITED`. Otras rutas protegidas responden `403 PASSWORD_CHANGE_REQUIRED` mientras se exige el cambio.
+- **Efecto:** invalida el cache de sesión y quita la marca de cambio obligatorio. No revoca refresh tokens existentes (R-02).
+- **UI:** en el flujo obligatorio, cierra sesión inmediatamente y requiere un nuevo login; en el cambio voluntario del perfil, conserva el countdown existente.
 
 ---
 
@@ -483,13 +493,17 @@ Requiere autenticación; no requiere rol admin.
 | 401 | `INVALID_REFRESH_TOKEN` | Firma/expiración inválida |
 | 401 | `USER_UNAVAILABLE` | Refresh de usuario inexistente/inactivo |
 | 401 | `INVALID_CURRENT_PASSWORD` | Cambio de contraseña |
+| 401 | `AUTH_TOKEN_MISSING` | Falta el access token |
+| 401 | `AUTH_TOKEN_INVALID` | Access token inválido o expirado |
 | 403 | `ACCOUNT_DISABLED` | Login de cuenta inactiva |
-| 403 | — | `authorize` sin rol permitido |
+| 403 | `FORBIDDEN` | `authorize` sin rol permitido |
+| 403 | `PASSWORD_CHANGE_REQUIRED` | La sesión debe cambiar la contraseña antes de acceder a otras rutas |
 | 404 | `USER_NOT_FOUND` | Usuario inexistente |
 | 404 | `DASHBOARD_ROLE_NOT_CONFIGURED` | Rol sin provider |
+| 404 | `ROUTE_NOT_FOUND` | Ruta inexistente |
 | 409 | — | Duplicado Mongoose |
 | 409 | `EMAIL_ALREADY_EXISTS` | Perfil con email de otro usuario |
-| 429 | — | Rate limit |
+| 429 | `RATE_LIMITED` | Rate limit |
 | 500 | — | Error no controlado |
 
 ---

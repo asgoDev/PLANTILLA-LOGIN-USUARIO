@@ -15,6 +15,16 @@
 
 ---
 
+## 2026-11-05 — Auth, usuarios, errores, health y operación (Backend)
+
+- **Objetivo:** remediar R-04, R-05, R-07, R-13 y R-18.
+- **Archivos:** seed, auth, profile, users, middleware compartido, router/API, server, ejemplos de entorno, README y documentación de contrato/contexto.
+- **Cambios:** `SEED_PASSWORD` obligatoria y validada; cuentas nuevas requieren cambio de contraseña con bloqueo backend; query de usuarios validada por Zod; errores uniformes con `AppError`; `/api/health` comprueba MongoDB/Redis; puerto local por defecto 5000 y proxy Vite configurable.
+- **Verificación:** `node --check` en todos los archivos JS backend modificados; pruebas aisladas de Zod, seed sin contraseña y default conocido (dotenv aislado de `.env` real), claims login/refresh y gate de cambio; pruebas HTTP sintéticas de health Mongo/Redis y errores 401/403/404/429. No se conectó a MongoDB/Redis reales.
+- **Riesgos / deudas:** R-04, R-05, R-07, R-13 y R-18 resueltos en código; las cuentas preexistentes no se migraron y su rotación queda `POR VERIFICAR`. R-02 continúa abierto.
+
+---
+
 ## Antecedentes (git log, sin reconstruir detalle)
 
 | Fecha | Commit | Tema |

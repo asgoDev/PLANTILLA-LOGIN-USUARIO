@@ -53,7 +53,10 @@ class UserService {
    * req.body ya viene validado por validate(createUserSchema) en la ruta.
    */
   async createUser(data) {
-    const user = await this.userRepo.create(data);
+    const user = await this.userRepo.create({
+      ...data,
+      debeCambiarPassword: true,
+    });
     return toUserDTO(user);
   }
 

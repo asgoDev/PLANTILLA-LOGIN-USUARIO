@@ -15,6 +15,16 @@
 
 ---
 
+## 2026-11-05 — Cambio obligatorio y sesión (Frontend)
+
+- **Objetivo:** completar el flujo de primer cambio de contraseña y remediar R-13 y R-16.
+- **Archivos:** `App.jsx`, `ProtectedRoute.jsx`, `LoginPage.jsx`, `ChangePasswordPage.jsx`, `services/api.js`, `vite.config.js`, `.env.example` y documentación frontend/global.
+- **Cambios:** nueva pantalla `/cambiar-password`, redirección al autenticar cuentas marcadas y respaldo ante `403 PASSWORD_CHANGE_REQUIRED`; logout tras el cambio; expiración consultada desde el store en cada intervalo; proxy configurable con default local 5000.
+- **Verificación:** `pnpm build` -> OK (259 módulos). Avisos no bloqueantes: `authStore` import dinámico y estático, y base Browserslist desactualizada. No se ejecutó flujo de login en navegador con MongoDB.
+- **Riesgos / deudas:** R-16 resuelto; R-13 resuelto conjuntamente con backend; R-04 queda resuelto en código con rotación de cuentas preexistentes `POR VERIFICAR`; R-01 y R-02 continúan abiertos.
+
+---
+
 ## Antecedentes (git log, sin reconstruir detalle)
 
 | Fecha | Commit | Tema |

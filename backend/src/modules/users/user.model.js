@@ -45,6 +45,10 @@ const userSchema = new mongoose.Schema(
       minlength: [8, "La contraseña debe tener al menos 8 caracteres"],
       select: false,
     },
+    debeCambiarPassword: {
+      type: Boolean,
+      default: false,
+    },
     role: {
       type: String,
       enum: {

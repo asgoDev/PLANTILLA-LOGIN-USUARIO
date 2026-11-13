@@ -20,4 +20,17 @@ const validate = (schema) => (req, _res, next) => {
     next();
 };
 
+/**
+ * Valida query params y guarda el resultado sin reasignar req.query,
+ * que Express expone como getter.
+ */
+export const validateQuery = (schema) => (req, _res, next) => {
+    const result = schema.safeParse(req.query);
+    if (!result.success) {
+        return next(result.error);
+    }
+    req.validatedQuery = result.data;
+    next();
+};
+
 export default validate;
