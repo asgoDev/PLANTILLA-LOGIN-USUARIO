@@ -8,7 +8,7 @@ Esta plantilla está diseñada para servir como punto de partida para cualquier 
 
 ## Características principales
 
-- **Autenticación robusta**: Login, registro de usuarios, cookies HttpOnly seguras y flujo de renovación con refresh tokens.
+- **Autenticación robusta**: Login por email o cédula, cookies HttpOnly seguras y flujo de renovación con refresh tokens.
 - **Panel Administrativo (CRUD)**: Gestión completa de usuarios (creación, edición, consulta, activación/desactivación) protegida para roles de administrador.
 - **Dashboard de Control**: Estadísticas básicas en tiempo real (usuarios registrados, activos, eventos de auditoría).
 - **Diseño Moderno & Responsivo**: Interfaz fluida y limpia, sidebar colapsable, menú adaptativo y alertas de sistema.
@@ -30,11 +30,15 @@ Esta plantilla está diseñada para servir como punto de partida para cualquier 
 
 ```text
 backend/
+├── scripts/
+│   └── seed.js                     # Crea el primer admin
+│
 ├── src/
 │   ├── infrastructure/             # Configuración de servicios externos e infraestructura
 │   │   ├── database/
 │   │   │   └── db.js               # Conexión a MongoDB (Mongoose)
-│   │   └── jwt/                    # Proveedores y configs de JWT (tokens de acceso/refresh)
+│   │   ├── jwt/                    # Proveedores y configs de JWT (tokens de acceso/refresh)
+│   │   └── redis/                  # Cliente Redis opcional (blacklist y rate limit)
 │   │
 │   ├── modules/                    # Módulos de dominio y lógica de negocio
 │   │   ├── auditoria/              # Logs de auditoría
@@ -55,6 +59,11 @@ backend/
 │   │   │   ├── dashboard.routes.js
 │   │   │   └── dashboard.service.js
 │   │   │
+│   │   ├── profile/                # Perfil propio y cambio de contraseña
+│   │   │   ├── profile.controller.js
+│   │   │   ├── profile.routes.js
+│   │   │   └── profile.service.js
+│   │   │
 │   │   └── users/                  # Gestión de usuarios
 │   │       ├── user.controller.js
 │   │       ├── user.model.js
@@ -63,16 +72,21 @@ backend/
 │   │       └── user.validation.js
 │   │
 │   ├── shared/                     # Código compartido y middlewares globales
+│   │   ├── dtos/                   # Contratos de salida (id, nunca _id)
 │   │   ├── errors/                 # Clases de errores personalizadas
 │   │   ├── middleware/             # Middlewares (autenticación, rate limiter, auditoría, manejo de errores, validaciones)
+│   │
+│   ├── container.js                # Inyección de dependencias manual
+│   ├── routes/                     # Router raíz y v1 (/api y /api/v1)
 │   │
 │   └── server.js                   # Punto de entrada de la aplicación Express
 │
 ├── .env.example                    # Plantilla de variables de entorno
 ├── package.json                    # Dependencias y scripts npm/pnpm
-├── request.http                    # Archivo de pruebas rápidas (VS Code REST Client)
-└── pnpm-workspace.yaml             # Configuración de monorepo si aplica
+└── request.http                    # Archivo de pruebas rápidas (VS Code REST Client)
 ```
+
+No hay workspace raíz: `backend/` y `frontend/` tienen su propio `package.json` y lockfile.
 
 ---
 
@@ -137,21 +151,14 @@ Las rutas también existen bajo `/api/v1/...`, excepto `health`. El contrato com
 | Documento | Para qué |
 |---|---|
 | [`AGENTS.md`](./AGENTS.md) | Reglas obligatorias para agentes y punto de entrada |
-| [`MEMORY.md`](./MEMORY.md) | Estado actual, decisiones y riesgos |
-| [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) | Arquitectura, datos, flujos y rutas |
-| [`conocimiento_back.md`](./conocimiento_back.md) | Decisiones durables y trampas del backend |
-| [`conocimiento_front.md`](./conocimiento_front.md) | Decisiones durables y trampas del frontend |
-| [`backend_api_guide.md`](./backend_api_guide.md) | Contrato HTTP exacto |
-| [`.agents/rules/`](./.agents/rules/) | Reglas operativas por ámbito |
-| [`documentacion/riesgos_pendientes.md`](./documentacion/riesgos_pendientes.md) | Backlog priorizado de riesgos |
-| [`documentacion/implementado_backend.md`](./documentacion/implementado_backend.md) | Historial backend |
-| [`documentacion/implementado_frontend.md`](./documentacion/implementado_frontend.md) | Historial frontend |
+| [`backend_api_guide.md`](./backend_api_guide.md) | Contrato HTTP exacto del backend |
+| `documentacion/local/` | Planes y notas de trabajo; no se versiona |
 
-`documentacion/local/` es para planes y notas de trabajo; no se versiona.
+La arquitectura, las decisiones durables, las trampas conocidas, el registro de riesgos (R-01..R-22) y el historial del proyecto se consultan en la memoria del proyecto (Engram), no en archivos del repositorio.
 
 ## Estado actual y seguridad
 
 - Roles: `admin` y `usuario`; no hay multi-tenancy.
 - No hay suite de tests ni CI. Verificación actual: `node --check` en backend y `pnpm build` en frontend.
-- El access token se persiste en `localStorage` y el cambio de contraseña no revoca refresh tokens existentes. Son deudas P1 documentadas en [`documentacion/riesgos_pendientes.md`](./documentacion/riesgos_pendientes.md); no las empeores.
+- El access token se persiste en `localStorage` (R-01) y el cambio de contraseña no revoca refresh tokens existentes (R-02). Son deudas P1 registradas en la memoria del proyecto; no las empeores.
 - No leas ni pegues valores de `.env` ni de `backend/request.http`.

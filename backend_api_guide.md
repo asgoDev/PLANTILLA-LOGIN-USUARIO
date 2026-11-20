@@ -2,7 +2,7 @@
 
 > Contrato HTTP vigente. Última actualización: 2026-11-05.
 > Fuente de verdad: el código de `backend/src/`. Si este documento discrepa, se corrige el documento.
-> Contexto del sistema: [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md).
+> Contexto del sistema, decisiones y riesgos: memoria del proyecto (Engram). Los identificadores `R-xx` citados aquí se definen allí.
 
 ---
 
@@ -528,8 +528,8 @@ backend/src/
 
 ## 11. Documentos relacionados
 
-- [`AGENTS.md`](./AGENTS.md) — reglas y matriz canónica.
-- [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) — arquitectura y flujos.
-- [`conocimiento_back.md`](./conocimiento_back.md) — decisiones y trampas.
-- [`.agents/rules/regla_backend.md`](./.agents/rules/regla_backend.md) — checklist operativo.
-- [`documentacion/riesgos_pendientes.md`](./documentacion/riesgos_pendientes.md) — riesgos y remediaciones.
+- [`AGENTS.md`](./AGENTS.md) — reglas obligatorias y punto de entrada.
+- [`README.md`](./README.md) — instalación y descripción del proyecto.
+- Memoria del proyecto (Engram) — arquitectura, decisiones, trampas, riesgos R-01..R-22 e historial.
+
+> Los identificadores `R-xx` de esta guía son etiquetas históricas: su definición y estado vigente están en la memoria del proyecto, no en archivos del repositorio.

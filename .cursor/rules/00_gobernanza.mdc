@@ -1,9 +1,0 @@
----
-description: Puntero a la gobernanza canónica del proyecto
-alwaysApply: true
----
-> Actualizado: 2026-11-04.
-La fuente canónica es [AGENTS.md](../../AGENTS.md). Léelo antes de actuar.
-Reglas operativas: [.agents/rules/](../../.agents/rules/).
-Estado: [MEMORY.md](../../MEMORY.md). Contrato: [backend_api_guide.md](../../backend_api_guide.md).
-No dupliques reglas aquí; este archivo es solo un puntero.
