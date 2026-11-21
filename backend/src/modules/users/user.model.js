@@ -1,5 +1,4 @@
 import mongoose from "mongoose";
-import bcrypt from "bcrypt";
 
 /**
  * Teléfono venezolano: prefijos fijos (0212, 0261…) o celulares (04XX-XXXXXXX).
@@ -7,9 +6,30 @@ import bcrypt from "bcrypt";
  */
 const TELEFONO_VE_REGEX = /^(0(4(12|14|16|22|24|26)|2\d{2}))-\d{7}$/;
 
+/**
+ * Modelo de los campos de dominio sobre la colección canónica `user` que administra
+ * Better Auth (decisiones #6, #7, #8; enmiendas H-01 y R-24).
+ *
+ * - `_id: String` y `collection: 'user'`: Better Auth persiste ids de 32 caracteres
+ *   alfanuméricos en la colección `user`. Sin esto, Mongoose leería/escribiría en
+ *   `users` con `ObjectId` y ninguna consulta encontraría al usuario de la sesión.
+ * - `strict: false`: convive con las columnas que agrega la librería
+ *   (`emailVerified`, `image`, `banned`…) sin perderlas al leer ni al guardar.
+ * - Sin `password` ni `comparePassword`: la credencial vive en la colección
+ *   `account` y solo se modifica vía `auth.api` (S5, H-07). El único punto de
+ *   creación es `provisionUser`.
+ * - `name` = «nombre apellido», calculado en el punto de creación (decisión #8).
+ */
 const userSchema = new mongoose.Schema(
   {
     // ── Identidad ─────────────────────────────────────────────────────────
+    _id: {
+      type: String,
+    },
+    name: {
+      type: String,
+      trim: true,
+    },
     nombre: {
       type: String,
       required: [true, "El nombre es requerido"],
@@ -39,12 +59,6 @@ const userSchema = new mongoose.Schema(
     },
 
     // ── Acceso ────────────────────────────────────────────────────────────
-    password: {
-      type: String,
-      required: [true, "La contraseña es requerida"],
-      minlength: [8, "La contraseña debe tener al menos 8 caracteres"],
-      select: false,
-    },
     debeCambiarPassword: {
       type: Boolean,
       default: false,
@@ -99,30 +113,13 @@ const userSchema = new mongoose.Schema(
   {
     timestamps: true,
     versionKey: false,
+    strict: false,
+    collection: "user",
   },
 );
 
 // ── Índice compuesto para búsquedas frecuentes ────────────────────────────────
 userSchema.index({ estado: 1, role: 1 });
-
-// ── Hash del password antes de guardar ───────────────────────────────────────
-userSchema.pre("save", async function (next) {
-  if (!this.isModified("password")) return next();
-  this.password = await bcrypt.hash(this.password, 12);
-  next();
-});
-
-// ── Comparar password ─────────────────────────────────────────────────────────
-userSchema.methods.comparePassword = function (candidatePassword) {
-  return bcrypt.compare(candidatePassword, this.password);
-};
-
-// ── Excluir password del JSON de respuesta ────────────────────────────────────
-userSchema.methods.toJSON = function () {
-  const obj = this.toObject();
-  delete obj.password;
-  return obj;
-};
 
 const User = mongoose.model("User", userSchema);
 export default User;
