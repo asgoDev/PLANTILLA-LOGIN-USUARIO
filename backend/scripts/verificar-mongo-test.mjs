@@ -8,9 +8,12 @@
 // - Solo informa el nombre de la base, el resultado del ping y las colecciones.
 // - Aborta si falta la variable, si apunta a la base real o si el nombre no termina en _test.
 //
-// Este script es temporal: en T1 su guardia se reemplaza por backend/tests/helpers/db.js.
+// Este script es una utilidad de diagnóstico: el ruteo lo resuelve destino-bd.js
+// (propósito `tests`), igual que la suite.
 
 import mongoose from 'mongoose';
+
+import { PROPOSITOS, resolverDestino, verificarConexion } from '../src/infrastructure/database/destino-bd.js';
 
 const uriTest = process.env.MONGO_URI_TEST;
 const uriReal = process.env.MONGO_URI;
@@ -20,18 +23,12 @@ const abortar = (motivo) => {
   process.exit(1);
 };
 
-if (!uriTest) abortar('MONGO_URI_TEST no está definida en el entorno.');
-if (process.env.NODE_ENV === 'production') abortar('NODE_ENV=production: no se ejecuta contra la base real.');
-if (uriReal && uriTest === uriReal) abortar('MONGO_URI_TEST es idéntica a MONGO_URI.');
-
-let nombreBase;
+let destino;
 try {
-  nombreBase = new URL(uriTest).pathname.replace(/^\//, '');
-} catch {
-  abortar('MONGO_URI_TEST no es una URI válida.');
+  destino = resolverDestino({ proposito: PROPOSITOS.TESTS });
+} catch (error) {
+  abortar(error.message);
 }
-if (!nombreBase) abortar('MONGO_URI_TEST no incluye nombre de base de datos.');
-if (!nombreBase.endsWith('_test')) abortar(`la base "${nombreBase}" no termina en _test.`);
 
 const redactar = (texto) => {
   let salida = String(texto);
@@ -51,7 +48,8 @@ const redactar = (texto) => {
 };
 
 try {
-  await mongoose.connect(uriTest, { serverSelectionTimeoutMS: 8000 });
+  await mongoose.connect(destino.uri, { serverSelectionTimeoutMS: 8000 });
+  verificarConexion(mongoose.connection, destino.nombreBase);
   const ping = await mongoose.connection.db.admin().ping();
   const base = mongoose.connection.name;
   const colecciones = (await mongoose.connection.db.listCollections().toArray()).map((c) => c.name);

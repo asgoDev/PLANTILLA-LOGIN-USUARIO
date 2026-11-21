@@ -1,12 +1,11 @@
 /**
  * db.js — conexión y guardias de la base de datos de pruebas (S8).
  *
- * Guardias obligatorias, verificadas **al importar** este módulo (antes de abrir
- * cualquier conexión):
- *   - aborta si `NODE_ENV` es `production`;
- *   - aborta si `MONGO_URI_TEST` no está definida;
- *   - aborta si `MONGO_URI_TEST` es igual a `MONGO_URI` (la base real);
- *   - aborta si el nombre de la base no termina en `_test`.
+ * Las guardias ya no viven aquí: las resuelve `destino-bd.js` con el propósito `tests`
+ * (MONGO_URI_TEST definida, base terminada en `_test`, distinta de MONGO_URI y nunca con
+ * NODE_ENV=production). Este módulo las evalúa **al importar**, antes de abrir cualquier
+ * conexión, y aborta el proceso si no se cumplen: sin base de pruebas no corre ni una
+ * aserción.
  *
  * Nunca se imprime la URI, el usuario ni la contraseña: solo el nombre de la base.
  * La conexión se cierra con `cerrarBD()` en el `after` de cada archivo de pruebas.
@@ -14,19 +13,17 @@
 
 import mongoose from 'mongoose';
 
+import {
+    PROPOSITOS,
+    nombreBaseDe,
+    resolverDestino,
+    verificarConexion,
+} from '../../src/infrastructure/database/destino-bd.js';
+
 const AYUDA = [
     'Defina MONGO_URI_TEST en backend/.env apuntando a una base terminada en _test y ejecute:',
     '  cd backend && node --env-file=.env --test --test-concurrency=1 "tests/auth/*.test.js"',
 ].join('\n');
-
-/** Nombre de la base a partir de la URI. Nunca se imprime la URI completa. */
-const nombreDeBase = (uri) => {
-    try {
-        return new URL(uri).pathname.replace(/^\/+/, '').split('?')[0];
-    } catch {
-        return '';
-    }
-};
 
 /** Aborta el proceso de pruebas con un mensaje explícito (nunca con un stack de conexión). */
 const abortar = (motivo) => {
@@ -34,37 +31,22 @@ const abortar = (motivo) => {
     process.exit(1);
 };
 
-const verificarGuardias = () => {
-    if (process.env.NODE_ENV === 'production') {
-        abortar('NODE_ENV=production: la suite nunca se ejecuta contra producción.');
-    }
-
-    const uriTest = process.env.MONGO_URI_TEST;
-    if (!uriTest) {
-        abortar('MONGO_URI_TEST no está definida.');
-    }
-
-    const uriReal = process.env.MONGO_URI;
-    if (uriReal && uriTest === uriReal) {
-        abortar('MONGO_URI_TEST es igual a MONGO_URI (la base real).');
-    }
-
-    const base = nombreDeBase(uriTest);
-    if (!base.endsWith('_test')) {
-        abortar(`la base de MONGO_URI_TEST ("${base || 'sin nombre'}") no termina en _test.`);
-    }
-};
-
 // Guardias en tiempo de importación: sin MONGO_URI_TEST no se ejecuta ni una aserción.
-verificarGuardias();
+let destino;
+try {
+    destino = resolverDestino({ proposito: PROPOSITOS.TESTS });
+} catch (error) {
+    abortar(error.message);
+}
 
 /** Conecta a la base de pruebas y confirma el nombre resuelto. */
 export const conectarBD = async () => {
-    await mongoose.connect(process.env.MONGO_URI_TEST, { serverSelectionTimeoutMS: 8000 });
+    await mongoose.connect(destino.uri, { serverSelectionTimeoutMS: 8000 });
 
-    const base = mongoose.connection.name;
-    if (!base?.endsWith('_test')) {
-        abortar(`la conexión resolvió a la base "${base ?? 'desconocida'}", que no termina en _test.`);
+    try {
+        verificarConexion(mongoose.connection, destino.nombreBase);
+    } catch (error) {
+        abortar(error.message);
     }
 
     await mongoose.connection.db.admin().ping();
@@ -86,4 +68,4 @@ export const cerrarBD = async () => {
     await mongoose.disconnect();
 };
 
-export { nombreDeBase };
+export { nombreBaseDe as nombreDeBase };

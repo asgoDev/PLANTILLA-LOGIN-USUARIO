@@ -10,14 +10,13 @@
  *    con `emailVerified: true` y `debeCambiarPassword: true` (decisiones #31 y #33).
  *  - No se escribe `cargo`: el campo se retiró del modelo de usuarios.
  *  - El entorno NO se carga de forma implícita: no hay `dotenv` aquí. La base de datos
- *    destino es siempre la de `MONGO_URI` del entorno del proceso y, tras conectar, el
- *    script imprime el nombre de la base resuelta para que el operador vea el destino
- *    (nunca la URI ni credenciales). Así no se puede sembrar la base equivocada sin
- *    darse cuenta.
+ *    destino la resuelve `destino-bd.js` con el propósito `seed`: `MONGO_URI` más el
+ *    flag explícito `--confirmar-base-real`, porque el seed escribe en la base real.
+ *    El script imprime el nombre de la base resuelta antes y después de conectar para
+ *    que el operador vea el destino (nunca la URI ni credenciales).
  *
- * Ejecutar con: npm run seed
- * (equivale a `node --env-file=.env scripts/seed.js`; ambos requieren MONGO_URI y
- * SEED_PASSWORD en el entorno)
+ * Ejecutar con: pnpm run seed -- --confirmar-base-real
+ * (equivale a `node --env-file=.env scripts/seed.js --confirmar-base-real`)
  */
 
 import { pathToFileURL } from 'node:url';
@@ -25,6 +24,11 @@ import { pathToFileURL } from 'node:url';
 import mongoose from 'mongoose';
 
 import { provisionService, userRepository } from '../src/container.js';
+import {
+    PROPOSITOS,
+    resolverDestino,
+    verificarConexion,
+} from '../src/infrastructure/database/destino-bd.js';
 import { erroresDePoliticaPassword } from '../src/shared/security/password.policy.js';
 
 /**
@@ -125,17 +129,14 @@ const main = async () => {
     try {
         const password = validarPasswordSeed(process.env.SEED_PASSWORD);
 
-        const uri = process.env.MONGO_URI;
-        if (!uri) {
-            throw new Error(
-                'MONGO_URI no está definida: defina la cadena de conexión en el entorno ' +
-                '(por ejemplo con --env-file=.env) antes de ejecutar el seed.'
-            );
-        }
+        // Ruteo único (S8): MONGO_URI + flag `--confirmar-base-real`.
+        const destino = resolverDestino({ proposito: PROPOSITOS.SEED });
+        console.log(`🌱 Seed sobre la base de datos: "${destino.nombreBase || 'sin nombre'}"`);
 
-        await mongoose.connect(uri);
-        // El destino se muestra siempre: nunca la URI ni las credenciales, solo el
+        await mongoose.connect(destino.uri);
+        // El destino se confirma siempre: nunca la URI ni las credenciales, solo el
         // nombre de la base resuelta por la conexión.
+        verificarConexion(mongoose.connection, destino.nombreBase);
         console.log(`✅ Conectado a MongoDB — base de datos: "${mongoose.connection.name}"`);
 
         const { creado, usuario } = await sembrarAdmin({

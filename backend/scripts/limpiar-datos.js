@@ -1,14 +1,10 @@
 /**
  * limpiar-datos.js — vacía los datos de una base de PRUEBAS (S8).
  *
- * Guardias obligatorias, todas comprobadas ANTES de abrir cualquier conexión:
- *   - aborta si `NODE_ENV` es `production`;
- *   - aborta si `MONGO_URI_TEST` no está definida;
- *   - aborta si `MONGO_URI_TEST` es igual a `MONGO_URI` (la base real);
- *   - aborta si el nombre de la base no termina en `_test`.
- *
- * Solo trabaja contra `MONGO_URI_TEST`: la base real nunca se toca, aunque la guardia
- * estuviera mal configurada.
+ * El ruteo lo resuelve `destino-bd.js` con el propósito `limpieza`, antes de abrir
+ * cualquier conexión: `MONGO_URI_TEST` definida, distinta de `MONGO_URI` y con la base
+ * terminada en `_test`, nunca con `NODE_ENV=production`. Solo se toca esa base: la real
+ * nunca se limpia, aunque el entorno estuviera mal configurado.
  *
  * La salida son conteos, uno por colección. Nunca se imprime la URI, el usuario ni la
  * contraseña de conexión.
@@ -19,6 +15,12 @@
 import { pathToFileURL } from 'node:url';
 
 import mongoose from 'mongoose';
+
+import {
+    PROPOSITOS,
+    resolverDestino,
+    verificarConexion,
+} from '../src/infrastructure/database/destino-bd.js';
 
 /**
  * Colecciones que se vacían.
@@ -39,46 +41,6 @@ export const COLECCIONES = [
     'tokenblacklists',
     'auditorias',
 ];
-
-/** Nombre de la base a partir de la URI, sin imprimir nunca la URI completa. */
-export const nombreDeBase = (uri) => {
-    try {
-        return new URL(uri).pathname.replace(/^\/+/, '').split('?')[0];
-    } catch {
-        return '';
-    }
-};
-
-/**
- * Comprueba las guardias. Lanza un `Error` con el motivo si alguna falla: no termina el
- * proceso por sí misma, para que el CLI decida el código de salida y las pruebas puedan
- * afirmar el mensaje (S8).
- *
- * @param {object} [env] entorno a comprobar (`process.env` por defecto)
- * @returns {string} la URI de pruebas validada
- */
-export const verificarGuardias = (env = process.env) => {
-    if (env.NODE_ENV === 'production') {
-        throw new Error('NODE_ENV=production: la limpieza nunca se ejecuta contra producción.');
-    }
-
-    const uriTest = env.MONGO_URI_TEST;
-    if (!uriTest) {
-        throw new Error('MONGO_URI_TEST no está definida.');
-    }
-
-    const uriReal = env.MONGO_URI;
-    if (uriReal && uriTest === uriReal) {
-        throw new Error('MONGO_URI_TEST es igual a MONGO_URI (la base real).');
-    }
-
-    const base = nombreDeBase(uriTest);
-    if (!base.endsWith('_test')) {
-        throw new Error(`la base de MONGO_URI_TEST ("${base || 'sin nombre'}") no termina en _test.`);
-    }
-
-    return uriTest;
-};
 
 /**
  * Vacía las colecciones indicadas e informa un conteo por colección.
@@ -118,11 +80,11 @@ const esEjecucionDirecta = () => {
     return pathToFileURL(entrada).href === import.meta.url;
 };
 
-/** Entrada del CLI: guardias, conexión, vaciado y desconexión. */
+/** Entrada del CLI: ruteo, conexión, vaciado y desconexión. */
 const main = async () => {
-    let uri;
+    let destino;
     try {
-        uri = verificarGuardias();
+        destino = resolverDestino({ proposito: PROPOSITOS.LIMPIEZA });
     } catch (error) {
         console.error(`\n⛔ Limpieza abortada: ${error.message}\n`);
         console.error('Solo se limpian bases de pruebas: defina MONGO_URI_TEST con una base terminada en _test.');
@@ -130,7 +92,8 @@ const main = async () => {
     }
 
     try {
-        await mongoose.connect(uri, { serverSelectionTimeoutMS: 8000 });
+        await mongoose.connect(destino.uri, { serverSelectionTimeoutMS: 8000 });
+        verificarConexion(mongoose.connection, destino.nombreBase);
         console.log(`✅ Conectado a la base de pruebas — base de datos: "${mongoose.connection.name}"`);
 
         await vaciarColecciones(mongoose.connection.db);
