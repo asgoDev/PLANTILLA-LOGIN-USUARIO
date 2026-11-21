@@ -103,7 +103,7 @@ No hay workspace raíz: `backend/` y `frontend/` tienen su propio `package.json`
    ```bash
    cp .env.example .env
    ```
-3. Edita `.env` con tus credenciales de MongoDB, claves secretas para JWT, URL del frontend y una `SEED_PASSWORD` fuerte y única. No hay contraseña por defecto; el seed rechaza la variable vacía, contraseñas débiles y los valores predeterminados conocidos.
+3. Edita `.env` con tus credenciales de MongoDB, las claves secretas de better-auth, la URL del frontend y una `SEED_PASSWORD` fuerte y única. No hay contraseña por defecto; el seed rechaza la variable vacía, contraseñas débiles y los valores predeterminados conocidos.
 4. Instala las dependencias y ejecuta el seed inicial para el administrador:
    ```bash
    pnpm install
