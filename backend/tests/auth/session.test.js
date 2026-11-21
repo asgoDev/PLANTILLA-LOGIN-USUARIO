@@ -87,11 +87,10 @@ describe('POST /api/auth/logout', () => {
 });
 
 describe('compuerta de cambio obligatorio de contraseña', () => {
-    // HOY esta ruta es inconsistente: la compuerta la deja pasar, pero el cambio real
-    // falla con 400 INVALID_USER_ID porque el repositorio todavía exige ObjectId. T2
-    // (repositorio con ID String + setUserPassword) la convertirá en 200 y esta
-    // expectativa deberá actualizarse allí.
-    it('bloquea todo salvo me, logout y PUT /profile/password (ese cambio falla con 400 INVALID_USER_ID hasta T2)', async () => {
+    // T2 cerró el puente: el repositorio acepta el id String de Better Auth y el cambio
+    // de contraseña se delega en `auth.api.changePassword`, así que la compuerta deja
+    // pasar esta única ruta y el cambio termina en 200.
+    it('bloquea todo salvo me, logout y PUT /profile/password (que sí completa el cambio)', async () => {
         const cookie = await sesionDe({ debeCambiarPassword: true });
 
         const me = await request(app).get('/api/auth/me').set('Cookie', cookie);
@@ -115,16 +114,23 @@ describe('compuerta de cambio obligatorio de contraseña', () => {
                 newPassword: 'OtraClave123',
                 confirmPassword: 'OtraClave123',
             });
-        // La compuerta NO bloquea este cambio (por eso no es 403 PASSWORD_CHANGE_REQUIRED).
-        // Hoy el cambio termina en 400 INVALID_USER_ID porque `user.repository.findById`
-        // todavía valida ObjectId y el id de Better Auth es String de 32 caracteres:
-        // seguir adelante es el trabajo de T2 (repositorio con ID String + setUserPassword),
-        // que convertirá esta expectativa en 200.
-        assert.equal(cambio.status, 400);
-        assert.equal(cambio.body.success, false);
-        assert.equal(cambio.body.code, 'INVALID_USER_ID');
+        // La compuerta NO bloquea este cambio (por eso no es 403 PASSWORD_CHANGE_REQUIRED)
+        assert.equal(cambio.status, 200);
+        assert.equal(cambio.body.success, true);
 
-        const salida = await request(app).post('/api/auth/logout').set('Cookie', cookie);
+        // El cambio de contraseña revoca las sesiones anteriores y emite una nueva
+        // cookie: la anterior ya no abre sesión y la nueva sí.
+        const cookieRenovada = cabeceraCookie(setCookiesDe(cambio));
+        assert.notEqual(cookieRenovada, '');
+
+        const anterior = await request(app).get('/api/auth/me').set('Cookie', cookie);
+        assert.equal(anterior.status, 401);
+
+        const renovada = await request(app).get('/api/auth/me').set('Cookie', cookieRenovada);
+        assert.equal(renovada.status, 200);
+        assert.equal(renovada.body.data.debeCambiarPassword, false);
+
+        const salida = await request(app).post('/api/auth/logout').set('Cookie', cookieRenovada);
         assert.equal(salida.status, 200);
     });
 });

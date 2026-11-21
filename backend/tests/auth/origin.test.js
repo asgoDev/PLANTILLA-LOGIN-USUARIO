@@ -4,6 +4,9 @@
  * `auth.api` no valida `Origin` por sí solo (ese middleware vive en el handler
  * nativo, que no se monta), así que la guarda es responsabilidad del wrapper:
  * una mutación con origen no confiable debe responder 403 **sin** `Set-Cookie`.
+ *
+ * Presupuesto de rate limiting: 4 peticiones a /login de las 10 que permite
+ * `authLimiter` por IP cada 15 minutos.
  */
 
 import { after, before, beforeEach, describe, it } from 'node:test';
