@@ -107,8 +107,9 @@ No hay workspace raíz: `backend/` y `frontend/` tienen su propio `package.json`
 4. Instala las dependencias y ejecuta el seed inicial para el administrador:
    ```bash
    pnpm install
-   pnpm run seed          # Crea el primer administrador; deberá cambiar la contraseña al iniciar sesión
+   pnpm run seed -- --confirmar-base-real   # Crea el primer administrador en la base de MONGO_URI
    ```
+   El seed imprime la base de destino antes y después de conectar y exige el flag `--confirmar-base-real`: sin él se niega a escribir, porque apunta a la base real de `MONGO_URI`. Sembrar en otra base (por ejemplo una de pruebas) exige cambiar `MONGO_URI`, no un flag distinto. El administrador deberá cambiar la contraseña al iniciar sesión.
 5. Inicia el servidor de desarrollo:
    ```bash
    pnpm run dev
@@ -145,6 +146,8 @@ No hay workspace raíz: `backend/` y `frontend/` tienen su propio `package.json`
 - `PUT /api/profile/password` — Cambio obligatorio en el primer inicio o voluntario desde el perfil.
 
 Las rutas también existen bajo `/api/v1/...`, excepto `health`. El contrato completo está en [`backend_api_guide.md`](./backend_api_guide.md).
+
+Ruteo de base por entorno: la app usa `MONGO_URI` (nunca con `NODE_ENV=test`), la suite y `scripts/limpiar-datos.js` usan `MONGO_URI_TEST` (base terminada en `_test` y distinta de `MONGO_URI`) y el seed usa `MONGO_URI` solo con `--confirmar-base-real`. La regla vive en `backend/src/infrastructure/database/destino-bd.js`.
 
 ## Documentación
 

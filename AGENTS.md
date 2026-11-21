@@ -23,6 +23,7 @@ Roles reales: `admin` y `usuario`. No hay multi-tenancy ni scoping por organizac
 4. **Contratos y arquitectura.** No cambies sin autorización rutas, campos, DTOs, roles, códigos de error, semántica de borrado, versionado ni estructura de módulos. No añadas capas, dependencias ni servicios externos sin justificar y pedir aprobación.
 5. **Borrado lógico.** Los usuarios se desactivan (`estado = 'inactivo'`); no existe borrado físico.
 6. **Deudas P1 vigentes.** Access token en `localStorage` (R-01), cambio de contraseña sin revocar refresh (R-02) y cookies `sameSite: 'none'` sin CSRF (R-03). No las empeores; su definición completa está en memoria.
+7. **Ruteo de base por entorno.** Toda decisión de a qué base se conecta un proceso vive en `backend/src/infrastructure/database/destino-bd.js`; no la dupliques. Invariantes: **app** → `MONGO_URI` y jamás con `NODE_ENV=test`; **tests y limpieza** → `MONGO_URI_TEST`, con base terminada en `_test` y distinta de `MONGO_URI`; **seed** → `MONGO_URI` solo con `--confirmar-base-real`. Nunca imprimas URIs, hosts ni credenciales: solo nombres de variables y de bases.
 
 ## 3. Verificación antes de cerrar
 
