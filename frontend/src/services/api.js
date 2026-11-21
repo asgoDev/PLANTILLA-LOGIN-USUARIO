@@ -13,10 +13,40 @@ const api = axios.create({
 /**
  * Rutas donde un 401 es parte del flujo normal y no debe expulsar al usuario:
  * credenciales incorrectas en el login, logout sin sesión y `/auth/me` sin cookie.
+ *
+ * Se comparan rutas EXACTAS sobre la ruta canónica (`/auth/me`), nunca por
+ * subcadena: con `includes` cualquier endpoint futuro que contuviera ese texto
+ * (`/auth/mensajes`) quedaría exento de la expulsión por 401 sin que nadie lo
+ * decidiera. La única variante admitida es el prefijo de versión `/api` y el
+ * sufijo `/v1`, ambos fijos en el contrato (§3.2).
  */
-const RUTAS_CON_401_ESPERADO = ['/auth/login', '/auth/logout', '/auth/me'];
+const RUTAS_CON_401_ESPERADO = new Set(['/auth/login', '/auth/logout', '/auth/me']);
 
-const es401Esperado = (url = '') => RUTAS_CON_401_ESPERADO.some((ruta) => url.includes(ruta));
+/** Mismas rutas bajo el prefijo de versión: `/v1/auth/login`, `/v1/auth/logout`, `/v1/auth/me`. */
+const SUFIJOS_VERSIONADOS_CON_401_ESPERADO = new Set(
+  [...RUTAS_CON_401_ESPERADO].map((ruta) => `/v1${ruta}`)
+);
+
+const PREFIJO_API = '/api';
+
+/** Ruta sin query, sin hash y sin barras finales. */
+const rutaSinDecoracion = (url) => {
+  const ruta = String(url ?? '').split(/[?#]/)[0].replace(/\/+$/, '');
+  return ruta || '/';
+};
+
+/** Ruta canónica: se descarta el prefijo `/api` porque axios ya lo fija en `baseURL`. */
+const rutaCanonica = (url) => {
+  const ruta = rutaSinDecoracion(url);
+  return ruta.startsWith(`${PREFIJO_API}/`) ? ruta.slice(PREFIJO_API.length) : ruta;
+};
+
+const es401Esperado = (url) => {
+  const ruta = rutaCanonica(url);
+  return (
+    RUTAS_CON_401_ESPERADO.has(ruta) || SUFIJOS_VERSIONADOS_CON_401_ESPERADO.has(ruta)
+  );
+};
 
 // ── Cierre de sesión en otra pestaña ─────────────────────────────────────────
 // El canal solo avisa del cierre: no transporta tokens ni datos de sesión.
