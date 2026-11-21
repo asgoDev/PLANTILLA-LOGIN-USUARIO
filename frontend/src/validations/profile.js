@@ -21,11 +21,9 @@ export const updateProfileSchema = z.object({
     .min(2, 'El apellido debe tener al menos 2 caracteres')
     .max(50, 'El apellido no puede exceder 50 caracteres')
     .trim(),
-  email: z
-    .string({ required_error: 'El email es requerido' })
-    .email('Email no válido')
-    .trim()
-    .toLowerCase(),
+  // `email` no forma parte del perfil editable: es identidad y solo lo cambia un
+  // administrador (§3.2, decisión #9). Al no estar en el schema, Zod lo descarta y
+  // el payload de `PUT /profile` nunca lo incluye.
   telefono: z
     .string()
     .trim()

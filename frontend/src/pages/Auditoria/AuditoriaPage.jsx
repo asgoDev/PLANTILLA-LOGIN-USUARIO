@@ -7,6 +7,47 @@ import Button from '../../components/ui/Button';
 import Icon from '../../components/ui/Icon';
 import toast from 'react-hot-toast';
 
+/**
+ * Acciones nuevas de la migración (S6).
+ * `PASSWORD_CHANGE` lleva `detalles.origin` (`self` | `admin-reset`) y `SESSION_REVOKE`
+ * distingue la revocación administrativa de la que provoca un login nuevo
+ * (`detalles.motivo === 'nuevo-login'`).
+ */
+const ETIQUETAS_ACCION = {
+  CREAR: 'Crear',
+  ACTUALIZAR: 'Actualizar',
+  ELIMINAR: 'Eliminar',
+  LOGIN: 'Login',
+  LOGOUT: 'Logout',
+  ACCESO_DENEGADO: 'Acceso Denegado',
+  PASSWORD_CHANGE: 'Cambio de Contraseña',
+  SESSION_REVOKE: 'Revocación de Sesiones',
+};
+
+const ETIQUETAS_ORIGEN = {
+  self: 'Cambio propio',
+  'admin-reset': 'Reset del administrador',
+};
+
+const ETIQUETAS_MOTIVO = {
+  'nuevo-login': 'Nuevo inicio de sesión',
+};
+
+/**
+ * Contexto de la acción para la fila, cuando el registro lo trae.
+ * `detalles` puede faltar o no ser un objeto: en ese caso no se muestra nada.
+ */
+const detalleDeAccion = (log) => {
+  const detalles = log?.detalles;
+  if (!detalles || typeof detalles !== 'object') return null;
+
+  const etiquetas = [];
+  if (detalles.origin) etiquetas.push(ETIQUETAS_ORIGEN[detalles.origin] ?? detalles.origin);
+  if (detalles.motivo) etiquetas.push(ETIQUETAS_MOTIVO[detalles.motivo] ?? detalles.motivo);
+
+  return etiquetas.length > 0 ? etiquetas.join(' · ') : null;
+};
+
 export default function AuditoriaPage() {
   const currentUser = useAuthStore((s) => s.user);
   const openModal = useModalStore((s) => s.openModal);
@@ -155,6 +196,8 @@ export default function AuditoriaPage() {
       LOGIN: 'bg-tertiary-container/30 text-on-tertiary-container border-tertiary-container/40',
       LOGOUT: 'bg-secondary-container/20 text-on-secondary-container border-secondary-container/20',
       ACCESO_DENEGADO: 'bg-error-container/40 text-error border-error-container/50',
+      PASSWORD_CHANGE: 'bg-tertiary-container/30 text-on-tertiary-container border-tertiary-container/40',
+      SESSION_REVOKE: 'bg-error-container/20 text-error border-error-container/30',
     };
     return (
       <span
@@ -277,12 +320,9 @@ export default function AuditoriaPage() {
               className={selectCls}
             >
               <option value="">Todas las Acciones</option>
-              <option value="CREAR">Crear</option>
-              <option value="ACTUALIZAR">Actualizar</option>
-              <option value="ELIMINAR">Eliminar</option>
-              <option value="LOGIN">Login</option>
-              <option value="LOGOUT">Logout</option>
-              <option value="ACCESO_DENEGADO">Acceso Denegado</option>
+              {Object.entries(ETIQUETAS_ACCION).map(([valor, etiqueta]) => (
+                <option key={valor} value={valor}>{etiqueta}</option>
+              ))}
             </select>
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none">
               <Icon name="arrow_drop_down" />
@@ -470,6 +510,11 @@ export default function AuditoriaPage() {
                     </td>
                     <td className="py-md px-lg">
                       {renderAccionBadge(log.accion)}
+                      {detalleDeAccion(log) && (
+                        <span className="block text-[11px] text-on-surface-variant mt-0.5">
+                          {detalleDeAccion(log)}
+                        </span>
+                      )}
                     </td>
                     <td className="py-md px-lg">
                       {renderResultadoBadge(log.resultado)}

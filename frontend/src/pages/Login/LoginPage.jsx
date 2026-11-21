@@ -1,8 +1,9 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '../../stores/authStore';
+import { useCapabilities } from '../../hooks/useAuthQueries';
 import { loginSchema } from '../../validations/auth.js';
 import { siteConfig } from '../../config/site.config';
 import Input from '../../components/ui/Input';
@@ -35,6 +36,10 @@ const mensajeDeError = (error) => {
 export default function LoginPage() {
   const navigate = useNavigate();
   const { login, isLoading } = useAuthStore();
+  // La recuperación autoservicio solo se ofrece si el servidor la tiene montada
+  // (`recoveryEnabled`, derivado del flag). Apagada, el enlace ni siquiera existe.
+  const { capabilities } = useCapabilities();
+  const recuperacionDisponible = capabilities.recoveryEnabled === true;
 
   const {
     register,
@@ -167,6 +172,17 @@ export default function LoginPage() {
             >
               Ingresar
             </Button>
+
+            {recuperacionDisponible && (
+              <div className="text-center">
+                <Link
+                  to="/recuperar"
+                  className="text-label-sm font-semibold text-primary hover:underline"
+                >
+                  ¿Olvidó su contraseña?
+                </Link>
+              </div>
+            )}
           </form>
 
           {/* Footer */}

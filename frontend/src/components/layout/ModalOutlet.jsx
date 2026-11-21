@@ -1,11 +1,18 @@
+import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalStore } from '../../stores/modalStore';
 import UserDetailModal from '../../pages/Users/UserDetailModal';
+import ConfirmActionModal from '../../pages/Users/ConfirmActionModal';
+import ResetPasswordModal from '../../pages/Users/ResetPasswordModal';
+import TemporaryPasswordModal from '../../pages/Users/TemporaryPasswordModal';
 import AuditoriaDetailModal from '../../pages/Auditoria/AuditoriaDetailModal';
 
 const MODAL_REGISTRY = {
   userDetail: UserDetailModal,
   auditoriaDetail: AuditoriaDetailModal,
+  confirmAction: ConfirmActionModal,
+  resetPassword: ResetPasswordModal,
+  passwordTemporal: TemporaryPasswordModal,
 };
 
 /**
@@ -15,6 +22,11 @@ const MODAL_REGISTRY = {
 export default function ModalOutlet() {
   const modalType = useModalStore((s) => s.modalType);
   const modalProps = useModalStore((s) => s.modalProps);
+
+  // Al abandonar el layout se descarta el modal activo. Es lo que impide que un
+  // secreto de un solo uso (la contraseña temporal de un reset) sobreviva a la
+  // navegación y vuelva a mostrarse al regresar.
+  useEffect(() => () => useModalStore.getState().closeModal(), []);
 
   if (!modalType) return null;
 
