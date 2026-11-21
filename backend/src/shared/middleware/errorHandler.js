@@ -14,6 +14,33 @@ const esErrorBetterAuth = (err) =>
     typeof err.body === 'object';
 
 /**
+ * Determina si un error es parte normal del flujo (4xx esperado).
+ *
+ * Un 401 de `/auth/me` sin cookie no es una anomalía: es la respuesta correcta a
+ * "no hay sesión". Loguearlo con stack contaminaba la consola en cada carga anónima.
+ * Los 5xx y los errores no controlados siguen siendo ruidosos a propósito.
+ *
+ * @param {unknown} err
+ * @returns {boolean}
+ */
+export const esErrorEsperado = (err) => {
+    if (err instanceof AppError) return err.isOperational !== false && err.statusCode < 500;
+    if (esErrorBetterAuth(err)) return err.statusCode < 500;
+    if (err?.name === 'ZodError') return true;
+    if (err?.name === 'ValidationError' || err?.name === 'CastError') return true;
+    return err?.code === 11000;
+};
+
+/** Código HTTP que corresponde a un error esperado, para la línea silenciosa. */
+const estadoDeErrorEsperado = (err) => {
+    if (err instanceof AppError) return err.statusCode;
+    if (esErrorBetterAuth(err)) return err.statusCode;
+    if (err?.name === 'ZodError') return 400;
+    if (err?.code === 11000) return 409;
+    return 400;
+};
+
+/**
  * Manejador centralizado de errores.
  *
  * Orden de evaluación:
@@ -24,8 +51,16 @@ const esErrorBetterAuth = (err) =>
  *  4. Fallback 500      — cualquier error no controlado; oculta detalles en producción
  */
 const errorHandler = (err, req, res, _next) => {
-    // Siempre loguear en el servidor con stack completo
-    console.error(`❌ [${req.method}] ${req.originalUrl}`, err);
+    // Los 4xx esperados son flujo normal: en desarrollo una línea sin stack y en
+    // producción nada. Todo lo demás (5xx, errores no controlados) va con stack.
+    if (esErrorEsperado(err)) {
+        if (!IS_PRODUCTION) {
+            const codigo = err?.code ?? err?.body?.code ?? '';
+            console.log(`· ${estadoDeErrorEsperado(err)} [${req.method}] ${req.originalUrl}${codigo ? ` ${codigo}` : ''}`);
+        }
+    } else {
+        console.error(`❌ [${req.method}] ${req.originalUrl}`, err);
+    }
 
     // ── 1. Errores operacionales propios (AppError) ──────────────────────────
     if (err instanceof AppError) {
