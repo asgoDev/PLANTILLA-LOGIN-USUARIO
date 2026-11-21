@@ -15,39 +15,28 @@ import ChangePasswordPage from './pages/Profile/ChangePasswordPage';
 
 function App() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const isCheckingAuth = useAuthStore((s) => s.isCheckingAuth);
+  const inicializando = useAuthStore((s) => s.inicializando);
   const checkAuth = useAuthStore((s) => s.checkAuth);
   const theme = useUiStore((s) => s.theme);
 
+  // ── Verificación de sesión al montar ────────────────────────────
+  // La sesión vive en una cookie HttpOnly: se pregunta al servidor siempre, sin
+  // depender de ningún indicador persistido. Un 401 deja el estado limpio y la
+  // navegación cae en /login; no hay countdown local ni expiración que calcular.
   useEffect(() => {
-    if (!isAuthenticated) return;
+    checkAuth();
+  }, [checkAuth]);
 
-    const verifySession = async (silent = false) => {
-      const sessionExpiry = useAuthStore.getState().sessionExpiry;
-      if (!sessionExpiry || Date.now() > Number(sessionExpiry)) {
-        await useAuthStore.getState().logout();
-        return;
-      }
-
-      checkAuth({ silent });
+  // Revalidar al volver a la pestaña: si la sesión fue revocada en otro sitio,
+  // el 401 se detecta al instante y no al vencer un temporizador del cliente.
+  useEffect(() => {
+    const alVolverAlFoco = () => {
+      checkAuth();
     };
 
-    verifySession(false);
-
-    const interval = setInterval(() => {
-      verifySession(true);
-    }, 5 * 60 * 1000);
-
-    const handleFocus = () => {
-      verifySession(true);
-    };
-    window.addEventListener('focus', handleFocus);
-
-    return () => {
-      clearInterval(interval);
-      window.removeEventListener('focus', handleFocus);
-    };
-  }, [checkAuth, isAuthenticated]);
+    window.addEventListener('focus', alVolverAlFoco);
+    return () => window.removeEventListener('focus', alVolverAlFoco);
+  }, [checkAuth]);
 
   // ── Tema ────────────────────────────────────────────────────────
   // El tema inicial ya fue aplicado por el script bloqueante en index.html
@@ -57,7 +46,9 @@ function App() {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
 
-  if (isAuthenticated && isCheckingAuth) {
+  // Estado de arranque: mientras se verifica la cookie no se navega a ninguna ruta,
+  // así una recarga con sesión válida no pasa por /login.
+  if (inicializando) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-background font-montserrat">
         <div className="relative flex items-center justify-center mb-6">
