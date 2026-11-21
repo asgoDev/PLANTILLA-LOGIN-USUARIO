@@ -1,19 +1,48 @@
 import mongoose from 'mongoose';
 
 /**
+ * Acciones auditables (S6).
+ *
+ * `PASSWORD_CHANGE` lleva `detalles.origin` (`'self' | 'admin-reset'`) y
+ * `SESSION_REVOKE` distingue la revocación administrativa (`detalles` sin `motivo`)
+ * de la que provoca un login nuevo (`detalles.motivo = 'nuevo-login'`).
+ */
+export const ACCIONES_AUDITORIA = [
+  'CREAR',
+  'ACTUALIZAR',
+  'ELIMINAR',
+  'LOGIN',
+  'LOGOUT',
+  'ACCESO_DENEGADO',
+  'PASSWORD_CHANGE',
+  'SESSION_REVOKE',
+];
+
+/**
  * Schema de Auditoría
  *
  * Campos de primer nivel tipados e indexados para permitir queries útiles
  * sin depender de buscar dentro de un bloque Mixed.
  *
- * detalles.body  → payload sanitizado del request (sin passwords)
+ * detalles.body  → payload sanitizado del request (PII enmascarada, sin passwords)
  * detalles.error → mensaje de error si el resultado fue FALLIDO
+ * detalles.origin → 'self' | 'admin-reset' en PASSWORD_CHANGE (S6)
+ *
+ * `minimize` se deja en su valor por defecto (`true`) a propósito: si el body
+ * auditado queda vacío (por ejemplo, `mongoSanitize` eliminó la única clave con
+ * operador), no se persiste un `detalles.body = {}` sin información. Es una
+ * decisión, no un efecto colateral: `detalles.body` ausente significa «no había
+ * payload que auditar» y no cambia ninguna garantía de la auditoría.
  */
 const auditoriaSchema = new mongoose.Schema(
   {
     // ── Quién ─────────────────────────────────────────────────────────────
+    // Better Auth emite ids String de 32 caracteres alfanuméricos (H-01), así que la
+    // referencia se declara como String: con `ObjectId` el valor no se podía guardar
+    // y el `populate` contra la colección `user` fallaba por incompatibilidad de tipos.
+    // No requiere un índice adicional: `_id` de `user` ya es único y consultado.
     usuario_id: {
-      type: mongoose.Schema.Types.ObjectId,
+      type: String,
       ref: 'User',
       default: null,
       index: true,
@@ -22,7 +51,7 @@ const auditoriaSchema = new mongoose.Schema(
     // ── Qué ───────────────────────────────────────────────────────────────
     accion: {
       type: String,
-      enum: ['CREAR', 'ACTUALIZAR', 'ELIMINAR', 'LOGIN', 'LOGOUT', 'ACCESO_DENEGADO'],
+      enum: ACCIONES_AUDITORIA,
       required: true,
     },
     modulo: {

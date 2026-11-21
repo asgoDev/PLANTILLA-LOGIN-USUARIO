@@ -1,5 +1,6 @@
-import mongoose from 'mongoose';
 import { toAuditoriaListDTO } from '../../shared/dtos/auditoria.dto.js';
+import User from '../users/user.model.js';
+import { esIdUsuarioValido } from '../users/user.repository.js';
 
 class AuditoriaService {
   constructor({ auditoriaRepository }) {
@@ -11,8 +12,8 @@ class AuditoriaService {
    * Fire-and-forget: nunca lanza, solo loguea si falla.
    *
    * @param {Object} data
-   * @param {string|null}  data.usuario_id
-   * @param {string}       data.accion        CREAR | ACTUALIZAR | ELIMINAR | LOGIN | LOGOUT | ACCESO_DENEGADO
+   * @param {string|null}  data.usuario_id   id String de 32 caracteres (o null)
+   * @param {string}       data.accion        CREAR | ACTUALIZAR | ELIMINAR | LOGIN | LOGOUT | ACCESO_DENEGADO | PASSWORD_CHANGE | SESSION_REVOKE
    * @param {string}       data.modulo
    * @param {string}       data.resultado     EXITOSO | FALLIDO
    * @param {number}       data.statusCode
@@ -37,9 +38,9 @@ class AuditoriaService {
    * @param {Object} options
    * @param {number}  [options.page=1]
    * @param {number}  [options.limit=50]
-   * @param {string}  [options.usuario_id]   Filtrar por usuario (ID o término de búsqueda por nombre/email/cédula)
+   * @param {string}  [options.usuario_id]   Filtrar por usuario (id String de 32 caracteres o término de búsqueda por nombre/apellido/email/cédula)
    * @param {string}  [options.modulo]       Filtrar por módulo (USERS, AUTH…)
-   * @param {string}  [options.accion]       CREAR | ACTUALIZAR | ELIMINAR | LOGIN | LOGOUT | ACCESO_DENEGADO
+   * @param {string}  [options.accion]       CREAR | ACTUALIZAR | ELIMINAR | LOGIN | LOGOUT | ACCESO_DENEGADO | PASSWORD_CHANGE | SESSION_REVOKE
    * @param {string}  [options.resultado]    Filtrar por resultado
    * @param {string}  [options.desde]        ISO date — inicio del rango
    * @param {string}  [options.hasta]        ISO date — fin del rango
@@ -58,13 +59,17 @@ class AuditoriaService {
     const filter = {};
 
     if (usuario_id) {
-      const term = usuario_id.trim();
-      if (mongoose.Types.ObjectId.isValid(term) && String(new mongoose.Types.ObjectId(term)) === term) {
+      // El contrato acepta dos formas (S6): el id String que emite Better Auth
+      // (32 alfanuméricos) o un término de búsqueda por nombre, apellido, email o
+      // cédula. Los ids son String, así que ningún formato puede provocar un
+      // CastError: lo que no tiene forma de id se resuelve como búsqueda.
+      const term = String(usuario_id).trim();
+
+      if (term && esIdUsuarioValido(term)) {
         filter.usuario_id = term;
-      } else {
-        const User = mongoose.model('User');
+      } else if (term) {
         const searchRegex = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-        const users = await User.find({
+        const usuarios = await User.find({
           $or: [
             { nombre: searchRegex },
             { apellido: searchRegex },
@@ -72,8 +77,8 @@ class AuditoriaService {
             { cedula: searchRegex },
           ]
         }).select('_id').lean();
-        const userIds = users.map((u) => u._id);
-        filter.usuario_id = { $in: userIds };
+
+        filter.usuario_id = { $in: usuarios.map((u) => String(u._id ?? u.id)) };
       }
     }
     if (modulo)     filter.modulo     = modulo.toUpperCase();
