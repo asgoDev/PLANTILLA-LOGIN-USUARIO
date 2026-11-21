@@ -1,6 +1,17 @@
-import { verifyAccessToken } from '../../infrastructure/jwt/jwt.utils.js';
 import AppError from '../errors/AppError.js';
+import { toSessionUserDTO } from '../dtos/user.dto.js';
+import {
+    buscarUsuario,
+    cabecerasDePeticion,
+    getAuth,
+} from '../../modules/auth/better-auth.js';
 
+/**
+ * Rutas permitidas mientras `debeCambiarPassword` es `true`.
+ * Normaliza el prefijo `/api/v1` para que el alias versionado aplique la misma regla.
+ *
+ * @param {import('express').Request} req
+ */
 const isAllowedDuringPasswordChange = (req) => {
     const pathname = req.originalUrl.split('?')[0].replace(/\/+$/, '') || '/';
     const normalizedPath = pathname.replace(/^\/api\/v1(?=\/)/, '/api');
@@ -13,37 +24,54 @@ const isAllowedDuringPasswordChange = (req) => {
 };
 
 /**
- * Middleware de autenticación.
- * Verifica el accessToken de:
- *   1. Header Authorization: Bearer <token>  (prioridad, compatible con iOS/ITP)
- *   2. Cookie httpOnly accessToken            (fallback, escritorio)
+ * Middleware de autenticación (S4: compuerta sin caché).
+ *
+ * 1. Obtiene la sesión de Better Auth a partir de la cookie (sin JWT).
+ * 2. Lee el usuario por `_id` en **cada** request, con proyección de `estado`,
+ *    `role`, `debeCambiarPassword` y los campos del DTO: así la revocación por
+ *    cambio de contraseña, baja o rol es inmediata.
+ * 3. Rechaza cuentas inactivas.
+ * 4. Aplica la compuerta de cambio obligatorio de contraseña.
+ *
+ * `req.user` mantiene el contrato `{ id, role, debeCambiarPassword }` que consumen
+ * `authorize` y los controladores; `req.sessionUser` lleva el `SessionUserDTO`
+ * fresco para `GET /auth/me` (evita una segunda lectura por request).
  */
-export const authenticate = (req, res, next) => {
-    // 1. Intentar extraer del header Authorization
-    let token = null;
-    const authHeader = req.headers.authorization;
-    if (authHeader && /^bearer /i.test(authHeader)) {
-        token = authHeader.split(' ')[1];
-    }
-
-    // 2. Fallback a cookie
-    if (!token) {
-        token = req.cookies?.accessToken;
-    }
-
-    if (!token) {
-        return next(new AppError(
-            'Acceso denegado. No se proporcionó token.',
-            401,
-            'AUTH_TOKEN_MISSING'
-        ));
-    }
-
+export const authenticate = async (req, res, next) => {
     try {
-        const decoded = verifyAccessToken(token);
-        req.user = decoded; // { id, role, iat, exp }
+        const auth = getAuth();
+        const sesion = await auth.api.getSession({ headers: cabecerasDePeticion(req) });
 
-        if (decoded.pwdChange && !isAllowedDuringPasswordChange(req)) {
+        if (!sesion?.user?.id) {
+            return next(new AppError(
+                'Acceso denegado. No se proporcionó sesión.',
+                401,
+                'AUTH_TOKEN_MISSING'
+            ));
+        }
+
+        const usuario = await buscarUsuario(auth, 'id', sesion.user.id);
+
+        if (!usuario) {
+            return next(new AppError('Sesión inválida o expirada.', 401, 'AUTH_TOKEN_INVALID'));
+        }
+
+        if (usuario.estado === 'inactivo') {
+            return next(new AppError(
+                'Su cuenta está desactivada. Contacte al administrador.',
+                403,
+                'ACCOUNT_DISABLED'
+            ));
+        }
+
+        req.user = {
+            id: String(usuario.id),
+            role: usuario.role,
+            debeCambiarPassword: usuario.debeCambiarPassword === true,
+        };
+        req.sessionUser = toSessionUserDTO(usuario);
+
+        if (req.user.debeCambiarPassword && !isAllowedDuringPasswordChange(req)) {
             return next(new AppError(
                 'Debe cambiar su contraseña antes de continuar.',
                 403,
@@ -51,10 +79,9 @@ export const authenticate = (req, res, next) => {
             ));
         }
 
-        next();
+        return next();
     } catch (error) {
-        if (error instanceof AppError) return next(error);
-        return next(new AppError('Token inválido o expirado.', 401, 'AUTH_TOKEN_INVALID'));
+        return next(error);
     }
 };
 
