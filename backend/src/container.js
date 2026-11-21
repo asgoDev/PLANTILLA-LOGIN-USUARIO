@@ -11,9 +11,14 @@ import createDashboardProviders from './modules/dashboard/providers/index.js';
 // ── Services ──
 import AuthService from './modules/auth/auth.service.js';
 import UserService from './modules/users/user.service.js';
+import ProvisionService from './modules/users/user.provision.service.js';
 import AuditoriaService from './modules/auditoria/auditoria.service.js';
 import DashboardService from './modules/dashboard/dashboard.service.js';
 import ProfileService from './modules/profile/profile.service.js';
+
+// ── Costura de correo (sin proveedor externo, decisión #32) ──
+import EmailService, { recuperacionAutoservicioDisponible } from './shared/email/email.service.js';
+import NullEmailTransport from './shared/email/null.email-transport.js';
 
 // ── Controllers ──
 import AuthController from './modules/auth/auth.controller.js';
@@ -43,6 +48,14 @@ import createAuditMiddleware from './shared/middleware/audit.middleware.js';
 const userRepository = new UserRepository();
 const auditoriaRepository = new AuditoriaRepository();
 
+// 1b. `AUTH_EMAIL_ENABLED` se resuelve AQUÍ y en ningún otro lugar: las capacidades
+//     públicas y las guardas 409 derivan del mismo valor (R-32). Sin variable, apagado.
+const emailEnabled = String(process.env.AUTH_EMAIL_ENABLED ?? '').toLowerCase() === 'true';
+const emailService = new EmailService({
+  transport: new NullEmailTransport(),
+  emailEnabled,
+});
+
 // 2. Providers (estrategia por rol)
 const dashboardProviders = createDashboardProviders({ userRepository, auditoriaRepository });
 
@@ -50,18 +63,22 @@ const dashboardProviders = createDashboardProviders({ userRepository, auditoriaR
 const authService = new AuthService({ getAuth });
 const dashboardService = new DashboardService({ providersByRole: dashboardProviders });
 const auditoriaService = new AuditoriaService({ auditoriaRepository });
-const userService = new UserService({ userRepository, authService });
+const provisionService = new ProvisionService({ getAuth, userRepository, emailService });
+const userService = new UserService({ userRepository, authService, provisionService, emailService });
 const profileService = new ProfileService({ userRepository, authService });
 
 // 3. Controllers (reciben services)
-const authController = new AuthController({ authService });
+const authController = new AuthController({ authService, emailService });
 const userController = new UserController({ userService });
 const auditoriaController = new AuditoriaController({ auditoriaService });
 const dashboardController = new DashboardController({ dashboardService });
 const profileController = new ProfileController({ profileService });
 
 // 4. Routes (reciben controllers)
-const authRoutes = createAuthRoutes(authController);
+//    `recuperacionDisponible` sale de la misma función que publica la capacidad, de
+//    modo que el montaje de forgot/reset y `recoveryEnabled` no divergen (R-32).
+const recuperacionDisponible = recuperacionAutoservicioDisponible(emailService, authController);
+const authRoutes = createAuthRoutes(authController, { recuperacionDisponible });
 const userRoutes = createUserRoutes(userController);
 const auditoriaRoutes = createAuditoriaRoutes(auditoriaController);
 const dashboardRoutes = createDashboardRoutes(dashboardController);
@@ -80,8 +97,10 @@ export {
   userRepository,
   authService,
   userService,
+  provisionService,
   profileService,
   auditoriaService,
   dashboardService,
+  emailService,
 };
 
