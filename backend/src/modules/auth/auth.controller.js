@@ -1,6 +1,7 @@
 import AppError from '../../shared/errors/AppError.js';
 import { successResponse } from '../../shared/dtos/response.dto.js';
 import { toSessionUserDTO } from '../../shared/dtos/user.dto.js';
+import { recuperacionAutoservicioDisponible } from '../../shared/email/email.service.js';
 import { cabecerasDePeticion } from './better-auth.js';
 
 /**
@@ -38,8 +39,9 @@ const copiarSetCookie = (res, setCookies) => {
  * reenvía nunca, así que `token`/`accessToken` no llegan al cliente (H-05).
  */
 class AuthController {
-    constructor({ authService }) {
+    constructor({ authService, emailService }) {
         this.authService = authService;
+        this.emailService = emailService ?? null;
     }
 
     /**
@@ -96,6 +98,27 @@ class AuthController {
     async getMe(req, res, next) {
         try {
             res.json(successResponse(req.sessionUser));
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    /**
+     * GET /api/auth/capabilities
+     *
+     * Público y sin PII: solo publica lo que el servidor puede hacer de verdad
+     * (§3.2). `recoveryEnabled` sale de `recuperacionAutoservicioDisponible`, la
+     * MISMA función que decide si `forgot-password`/`reset-password` se montan, así
+     * que la capacidad y el montaje no pueden desincronizarse (R-32).
+     */
+    async getCapabilities(_req, res, next) {
+        try {
+            const capacidades = this.emailService.capacidades();
+
+            res.json(successResponse({
+                emailEnabled: capacidades.emailEnabled,
+                recoveryEnabled: recuperacionAutoservicioDisponible(this.emailService, this),
+            }));
         } catch (error) {
             next(error);
         }

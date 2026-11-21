@@ -69,6 +69,22 @@ const sanitizeBody = (obj) => {
 };
 
 /**
+ * Detecta la ruta de revocación global de sesiones.
+ *
+ * Puente T2→T3: la acción `SESSION_REVOKE` se emite ya, pero el enum de
+ * `auditoria.model.js` todavía no la admite (T3 lo migra junto con `usuario_id`
+ * String y las acciones nuevas). Mientras tanto el registro falla en validación y
+ * `AuditoriaService.create` lo absorbe sin romper la operación principal (§6 S3).
+ *
+ * @param {import('express').Request} req
+ */
+const esRevocacionDeSesiones = (req) => {
+  const pathname = req.originalUrl.split('?')[0].replace(/\/+$/, '');
+  const normalizada = pathname.replace(/^\/api\/v1(?=\/)/, '/api');
+  return req.method === 'POST' && normalizada.endsWith('/revoke-sessions');
+};
+
+/**
  * Middleware global de auditoría.
  *
  * Usa el evento 'finish' de res en lugar de interceptar res.json,
@@ -114,6 +130,9 @@ const createAuditMiddleware = (auditoriaService) => {
         } else if (req.originalUrl.includes('logout')) {
           finalAction = 'LOGOUT';
         }
+      } else if (esRevocacionDeSesiones(req)) {
+        // S2/S6: la revocación de sesiones tiene acción propia
+        finalAction = 'SESSION_REVOKE';
       }
 
       const body      = res.__auditBody;

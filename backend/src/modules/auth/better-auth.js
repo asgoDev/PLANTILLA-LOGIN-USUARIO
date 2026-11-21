@@ -10,6 +10,8 @@
  *   normalizada por Express, no el `X-Forwarded-For` crudo (H-03 / R-34).
  * - `session.expiresIn = 28800` y `updateAge = expiresIn`: 8 h fijas, sin
  *   renovación deslizante (S1).
+ * - `databaseHooks.session.create.before`: sesión única; cada login revoca la
+ *   anterior (R-28, S1/S4).
  * - `rateLimit.enabled = false`: se conservan los limitadores de Express (S1).
  * - `disableSignUp: true`: el alta solo ocurre por `createUser` del plugin admin.
  * - El plugin `admin` se carga **solo del lado servidor**; no se monta el handler
@@ -109,6 +111,19 @@ export const construirOpciones = (database) => ({
         expiresIn: SESSION_EXPIRES_IN,
         // Sin renovación deslizante: la sesión dura 8 h desde el login (S1)
         updateAge: SESSION_EXPIRES_IN,
+    },
+    // R-28: la sesión única NO es nativa. Antes de crear una sesión se borran las que
+    // el usuario tuviera abiertas, de modo que un login nuevo invalida el anterior.
+    databaseHooks: {
+        session: {
+            create: {
+                before: async (sesion, contexto) => {
+                    const adaptador = contexto?.context?.internalAdapter;
+                    if (!sesion?.userId || !adaptador?.deleteUserSessions) return;
+                    await adaptador.deleteUserSessions(sesion.userId);
+                },
+            },
+        },
     },
     // Los limitadores de Express son la única capa de rate limiting (decisión #24)
     rateLimit: { enabled: false },
