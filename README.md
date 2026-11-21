@@ -104,6 +104,14 @@ No hay workspace raíz: `backend/` y `frontend/` tienen su propio `package.json`
    cp .env.example .env
    ```
 3. Edita `.env` con tus credenciales de MongoDB, las claves secretas de better-auth, la URL del frontend y una `SEED_PASSWORD` fuerte y única. No hay contraseña por defecto; el seed rechaza la variable vacía, contraseñas débiles y los valores predeterminados conocidos.
+
+   Para `BETTER_AUTH_SECRET` no uses una frase que hayas inventado: la clave firma las cookies de sesión, así que su entropía es lo que protege la sesión si la cookie se filtra. Generá 32 bytes aleatorios:
+
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+   ```
+
+   Una frase larga solo es aceptable si las palabras las eligió una máquina (dados o un generador tipo Diceware, seis palabras o más). Una oración memorable escrita por una persona tiene mucha menos entropía de la que aparenta y no sirve para este secreto, aunque supere los 64 caracteres.
 4. Instala las dependencias y ejecuta el seed inicial para el administrador:
    ```bash
    pnpm install
