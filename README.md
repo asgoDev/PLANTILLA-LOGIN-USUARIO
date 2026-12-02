@@ -157,6 +157,28 @@ Las rutas también existen bajo `/api/v1/...`, excepto `health`. El contrato com
 
 Ruteo de base por entorno: la app usa `MONGO_URI` (nunca con `NODE_ENV=test`), la suite y `scripts/limpiar-datos.js` usan `MONGO_URI_TEST` (base terminada en `_test` y distinta de `MONGO_URI`) y el seed usa `MONGO_URI` solo con `--confirmar-base-real`. La regla vive en `backend/src/infrastructure/database/destino-bd.js`.
 
+## Despliegue detrás de proxies (IP del cliente)
+
+La IP auditada, la que guarda la sesión (`session.ipAddress`) y la que usan los limitadores sale **solo** de `req.ip`, o sea de lo que calcula Express con `app.set('trust proxy', …)`. Ningún módulo lee `X-Forwarded-For`, `X-Real-IP` ni cabeceras propias del cliente: el único punto de decisión es `backend/src/shared/network/ip.js`.
+
+El número de saltos confiables se configura con `TRUST_PROXY` (entero; por defecto `1`; `false` o `0` lo desactivan). Solo se aplica con `NODE_ENV=production`, así que el deploy necesita las dos variables. `true` no se acepta: confiar en toda la cadena dejaría que el cliente eligiera su propia IP añadiendo entradas a la cabecera.
+
+Cadena de este proyecto: cliente → Vercel (rewrite de `/api/:path*`) → Render → Express. Son **dos proxies**, así que en Render:
+
+| Variable | Valor en Render |
+|---|---|
+| `NODE_ENV` | `production` |
+| `TRUST_PROXY` | `2` |
+
+Calibración obligatoria al cambiar la topología:
+
+1. Inicia sesión desde un dispositivo y anota su IP pública.
+2. Mira el campo `ip` del login en la auditoría (`GET /api/auditoria` como `admin`) o el `ipAddress` de la sesión: debe ser esa IP pública.
+3. Si aparece una IP privada (`10.x`, `192.168.x`, `172.16–31.x`) o la de un proxy (Vercel/Render), el número de saltos está mal: prueba `1`, y si tampoco, `3`; reinicia el servicio y repite el paso 2.
+4. No lo "arregles" leyendo cabeceras de reenvío: mover el número de saltos es la única palanca.
+
+Pasarse de saltos es peor que quedarse corto: con más proxies confiables de los que hay, Express toma un valor que el cliente sí controla, la IP deja de ser evidencia y el límite por IP se puede esquivar. Por eso el login suma un límite por **identificador intentado** (hash del identificador normalizado, 10 intentos cada 15 minutos) que no depende de la IP.
+
 ## Documentación
 
 | Documento | Para qué |

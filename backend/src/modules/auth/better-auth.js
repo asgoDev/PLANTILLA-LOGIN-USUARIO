@@ -6,8 +6,12 @@
  *
  * - `advanced.database.generateId` es una FUNCIÓN: el adapter de MongoDB
  *   convierte el id en `ObjectId` si no se le pasa (H-01 / R-36).
- * - `advanced.ipAddress.ipAddressHeaders = ['x-real-ip']`: la sesión guarda la IP
- *   normalizada por Express, no el `X-Forwarded-For` crudo (H-03 / R-34).
+ * - `advanced.ipAddress.ipAddressHeaders = ['x-cliente-ip']`: la sesión guarda la IP
+ *   calculada por Express con `trust proxy`, publicada en una cabecera propia por
+ *   `middlewareIpCliente` (H-03 / R-33 / T6). No se lee ninguna cabecera de reenvío
+ *   del cliente.
+ * - `TRUST_PROXY` (en `server.js`) es el número de saltos confiables: dos detrás de
+ *   Vercel → Render. La confianza la define ese ajuste, no este módulo.
  * - `session.expiresIn = 28800` y `updateAge = expiresIn`: 8 h fijas, sin
  *   renovación deslizante (S1).
  * - `databaseHooks.session.create.before`: sesión única; cada login revoca la
@@ -31,6 +35,7 @@ import mongoose from 'mongoose';
 import { betterAuth } from 'better-auth';
 import { mongodbAdapter } from 'better-auth/adapters/mongodb';
 import { admin } from 'better-auth/plugins';
+import { CABECERA_IP_CLIENTE, ipDelCliente } from '../../shared/network/ip.js';
 
 /** Duración fija de la sesión: 8 horas, en segundos (S1). */
 export const SESSION_EXPIRES_IN = 8 * 60 * 60; // 28800
@@ -87,9 +92,6 @@ const notificarRevocacion = async (datos) => {
         // Fire-and-forget: la auditoría nunca rompe el login (§6 S3)
     }
 };
-
-/** Cabecera desde la que Better Auth toma la IP de la sesión (H-03). */
-export const CABECERA_IP_CLIENTE = 'x-real-ip';
 
 /** Longitud mínima de contraseña que aplica Better Auth (la política real es de dominio). */
 const MIN_PASSWORD_LENGTH = 8;
@@ -282,8 +284,10 @@ export const buscarUsuario = async (auth, campo, valor) => {
 /**
  * Cabeceras de la petición de Express en el formato que espera `auth.api`.
  *
- * H-03: se fija `x-real-ip` con `req.ip` (ya normalizado por Express y `trust proxy`)
- * para que `session.ipAddress` no tome el `X-Forwarded-For` crudo y falsificable.
+ * R-33: la IP que la librería puede leer es SOLO la de confianza. Se sobrescribe
+ * `x-cliente-ip` con `ipDelCliente(req)` —la IP que Express calculó con
+ * `trust proxy`— y, si no hay ninguna utilizable, la cabecera se elimina: así un
+ * `x-cliente-ip` enviado por el cliente nunca llega a `session.ipAddress`.
  *
  * @param {import('express').Request} req
  * @returns {Headers}
@@ -295,6 +299,10 @@ export const cabecerasDePeticion = (req) => {
         if (Array.isArray(valor)) valor.forEach((item) => cabeceras.append(clave, item));
         else cabeceras.set(clave, valor);
     }
-    if (req.ip) cabeceras.set(CABECERA_IP_CLIENTE, req.ip);
+
+    const ip = ipDelCliente(req);
+    if (ip) cabeceras.set(CABECERA_IP_CLIENTE, ip);
+    else cabeceras.delete(CABECERA_IP_CLIENTE);
+
     return cabeceras;
 };
