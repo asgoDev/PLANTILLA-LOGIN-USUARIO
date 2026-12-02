@@ -103,13 +103,13 @@ describe('claveDeIdentificador: identificador ausente o basura', () => {
 /*  Comportamiento del limitador (sin base de datos ni servidor en escucha)   */
 /* ────────────────────────────────────────────────────────────────────────── */
 
-/** App mínima: el limitador solo necesita `req.ip` y `req.body`. */
+/** App mínima: simula un login FALLIDO (401), porque el contador por identificador ignora los exitosos. */
 const appCon = (limitador) => {
     const app = express();
     // Mismo criterio que el servidor: un salto confiable detrás del proxy de prueba.
     app.set('trust proxy', 1);
     app.use(express.json());
-    app.post('/login', limitador, (_req, res) => res.json({ ok: true }));
+    app.post('/login', limitador, (_req, res) => res.status(401).json({ ok: false }));
     app.use((error, _req, res, _next) =>
         res.status(error.statusCode ?? 500).json({ code: error.code ?? null }));
     return app;
@@ -127,7 +127,7 @@ describe('loginIdentifierLimiter: rotar la IP no multiplica los intentos', () =>
 
         for (let intento = 1; intento <= 10; intento += 1) {
             const respuesta = await intentar(appIdentificador, identificador, `198.51.100.${intento}`);
-            assert.equal(respuesta.status, 200, `intento ${intento} desde otra IP`);
+            assert.equal(respuesta.status, 401, `intento ${intento} desde otra IP`);
         }
 
         const bloqueado = await intentar(appIdentificador, identificador, '203.0.113.50');
@@ -139,13 +139,13 @@ describe('loginIdentifierLimiter: rotar la IP no multiplica los intentos', () =>
     it('no arrastra el contador a otra cuenta', async () => {
         const respuesta = await intentar(appIdentificador, 'otra@example.test');
 
-        assert.equal(respuesta.status, 200);
+        assert.equal(respuesta.status, 401);
     });
 
     it('no cuenta los cuerpos sin identificador (no bloquea el login de todos)', async () => {
         for (let intento = 1; intento <= 12; intento += 1) {
             const respuesta = await request(appIdentificador).post('/login').send({ password: 'x' });
-            assert.equal(respuesta.status, 200, `sin identificador, intento ${intento}`);
+            assert.equal(respuesta.status, 401, `sin identificador, intento ${intento}`);
         }
     });
 
@@ -154,7 +154,7 @@ describe('loginIdentifierLimiter: rotar la IP no multiplica los intentos', () =>
 
         // Se agota el contador de la cuenta por el limitador aislado...
         for (let intento = 1; intento <= 10; intento += 1) {
-            assert.equal((await intentar(appIdentificador, identificador)).status, 200);
+            assert.equal((await intentar(appIdentificador, identificador)).status, 401);
         }
         assert.equal((await intentar(appIdentificador, identificador)).status, 429);
 
@@ -172,7 +172,7 @@ describe('authLimiter conserva lo que ya funcionaba', () => {
 
         for (let intento = 1; intento <= 10; intento += 1) {
             const respuesta = await intentar(appAuth, `cuenta-${intento}@example.test`, ip);
-            assert.equal(respuesta.status, 200, `intento ${intento} desde la misma IP`);
+            assert.equal(respuesta.status, 401, `intento ${intento} desde la misma IP`);
         }
 
         const bloqueado = await intentar(appAuth, 'cuenta-11@example.test', ip);
@@ -188,7 +188,7 @@ describe('authLimiter conserva lo que ya funcionaba', () => {
                 .set('X-Forwarded-For', `203.0.113.${100 + intento}`)
                 .send({ email: 'ana@example.test' });
 
-            assert.equal(respuesta.status, 200, `cuerpo sin identifier, intento ${intento}`);
+            assert.equal(respuesta.status, 401, `cuerpo sin identifier, intento ${intento}`);
         }
     });
 });

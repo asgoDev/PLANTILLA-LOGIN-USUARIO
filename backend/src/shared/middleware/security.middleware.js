@@ -115,6 +115,9 @@ export const loginIdentifierLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutos
     max: 10, // 10 intentos por cuenta; el límite por IP sigue aplicando aparte
     skip: sinIdentificador,
+    // Un login exitoso no consume el presupuesto: el contador mide ataques, no uso.
+    // Sin esto, once inicios de sesión legítimos en 15 minutos bloqueaban la cuenta.
+    skipSuccessfulRequests: true,
     keyGenerator: (req) => claveDeIdentificador(req.body?.identifier),
     handler: (_req, _res, next) => {
         next(new AppError(
