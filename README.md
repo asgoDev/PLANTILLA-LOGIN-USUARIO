@@ -168,14 +168,14 @@ La IP auditada, la que guarda la sesión (`session.ipAddress`) y la que usan los
 
 El número de saltos confiables se configura con `TRUST_PROXY` (entero; por defecto `1`; `false` o `0` lo desactivan). Solo se aplica con `NODE_ENV=production`, así que el deploy necesita las dos variables. `true` no se acepta: confiar en toda la cadena dejaría que el cliente eligiera su propia IP añadiendo entradas a la cabecera.
 
-Cadena medida en este deploy: cliente → Cloudflare → Vercel (rewrite de `/api/:path*`) → Render → Express. Son **tres saltos**, así que en Render:
+Cadena medida en este deploy: cliente → Cloudflare → Vercel (rewrite de `/api/:path*`) → Render → Express. Son **cuatro saltos**, así que en Render:
 
 | Variable | Valor en Render |
 |---|---|
 | `NODE_ENV` | `production` |
-| `TRUST_PROXY` | `3` |
+| `TRUST_PROXY` | `4` |
 
-Con `TRUST_PROXY=2` la auditoría registró una IP de Cloudflare (`172.71.x.x`) en lugar de la del cliente: el edge contaba como salto no confiable. Si la topología cambia (por ejemplo, dejar de usar el rewrite y llamar al backend directo), el número baja.
+La calibración se hizo subiendo de uno en uno y mirando el campo `ip` del login en la auditoría: con `2` aparecía una IP de Cloudflare (`172.71.x.x`), con `3` una de AWS —el edge de Vercel— y con `4` la IP pública real del cliente. **No subir más**: un salto de más hace que gane una entrada que el cliente puede inventar en la cabecera. Si la topología cambia (por ejemplo, dejar de usar el rewrite y llamar al backend directo), el número baja.
 
 Calibración obligatoria al cambiar la topología:
 
@@ -205,7 +205,7 @@ El deploy de referencia usa Render para el backend, Vercel para el frontend y Mo
 | `FRONTEND_URL` | el dominio de producción del frontend: es el CORS y el origen confiable de better-auth. Los previews con otro dominio reciben `403 INVALID_ORIGIN` |
 | `AUTH_EMAIL_ENABLED` | `false` mientras no haya transporte de email |
 | `NODE_ENV` | `production` |
-| `TRUST_PROXY` | `3` (ver *Despliegue detrás de proxies*) |
+| `TRUST_PROXY` | `4` (ver *Despliegue detrás de proxies*) |
 
 **Frontend (Vercel)**
 
