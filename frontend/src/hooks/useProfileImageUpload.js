@@ -10,32 +10,27 @@ import { uploadImageToCloudinary } from '../services/cloudinaryService';
  * la página no importe `services/` y el flujo quede página → hook → servicio.
  *
  * El estado de la subida vive aquí, no en la página: `subiendo` cubre el tramo que
- * dura el servicio y `error` conserva el último fallo. `subirImagen` no lo silencia
- * —relanza el error— para que quien llama decida qué mostrar; `ProfilePage` mantiene
- * su `try/catch` porque muestra su propio toast y limpia el `input` en el `finally`.
+ * dura el servicio. `subirImagen` no silencia el error —lo relanza— para que quien
+ * llama decida qué mostrar; `ProfilePage` mantiene su `try/catch` porque muestra su
+ * propio toast y limpia el `input` en el `finally`. El hook devuelve la acción y el
+ * estado de subida, no el último fallo.
  *
  * @returns {{
  *   subirImagen: (archivo: File) => Promise<{ url: string, isMock: boolean }>,
  *   subiendo: boolean,
- *   error: unknown,
  * }}
  */
 export function useProfileImageUpload() {
   const [subiendo, setSubiendo] = useState(false);
-  const [error, setError] = useState(null);
 
   const subirImagen = useCallback(async (archivo) => {
     setSubiendo(true);
-    setError(null);
     try {
       return await uploadImageToCloudinary(archivo);
-    } catch (err) {
-      setError(err);
-      throw err;
     } finally {
       setSubiendo(false);
     }
   }, []);
 
-  return { subirImagen, subiendo, error };
+  return { subirImagen, subiendo };
 }

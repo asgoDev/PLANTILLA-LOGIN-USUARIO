@@ -42,8 +42,8 @@ export default function ProfilePage() {
   const updateProfileMutation = useUpdateProfile();
   const updatePhotoMutation = useUpdateProfilePhoto();
   const changePasswordMutation = useChangePassword();
-  // La subida de la foto trae su propio estado: la página no maneja el flag de
-  // «subiendo» ni el error (ver `useProfileImageUpload`).
+  // La subida de la foto trae su propio flag de «subiendo»: la página no lo maneja
+  // (ver `useProfileImageUpload`). El error lo trata la página con su propio toast.
   const { subirImagen: subirImagenPerfil, subiendo: subiendoImagen } = useProfileImageUpload();
 
   const [photoPreview, setPhotoPreview] = useState(null);
