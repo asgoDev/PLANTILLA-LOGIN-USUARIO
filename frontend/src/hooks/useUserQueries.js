@@ -49,3 +49,38 @@ export function useDeleteUser() {
     },
   });
 }
+
+/**
+ * Revocación de todas las sesiones de un usuario (S5).
+ *
+ * Invalida la lista y el detalle porque el cambio de estado de sesión no altera el
+ * DTO pero sí lo que el administrador acaba de provocar, y la auditoría porque el
+ * servidor registra `SESSION_REVOKE` en la misma operación.
+ */
+export function useRevokeUserSessions() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => userService.revokeSessions(id).then((res) => res.data),
+    onSuccess: (_data, id) => {
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      queryClient.invalidateQueries({ queryKey: ['users', 'detail', id] });
+      queryClient.invalidateQueries({ queryKey: ['auditoria'] });
+    },
+  });
+}
+
+/**
+ * Consultas afectadas por un reset administrativo de contraseña.
+ *
+ * El reset no se hace con `useMutation` a propósito: la contraseña temporal que
+ * devuelve el servidor no debe quedar retenida en la caché de mutaciones. La llama
+ * `UsersPage` y entrega el valor directamente al modal de un solo uso.
+ */
+export function useInvalidarTrasReset() {
+  const queryClient = useQueryClient();
+  return (id) => {
+    queryClient.invalidateQueries({ queryKey: ['users'] });
+    if (id) queryClient.invalidateQueries({ queryKey: ['users', 'detail', id] });
+    queryClient.invalidateQueries({ queryKey: ['auditoria'] });
+  };
+}

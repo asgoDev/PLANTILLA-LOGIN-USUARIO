@@ -3,6 +3,51 @@ import DetailRow from '../../components/ui/DetailRow';
 import ModalShell from '../../components/ui/ModalShell';
 import { useModalStore } from '../../stores/modalStore';
 
+const ETIQUETAS_ORIGEN = {
+  self: 'Cambio propio',
+  'admin-reset': 'Reset del administrador',
+};
+
+const ETIQUETAS_MOTIVO = {
+  'nuevo-login': 'Nuevo inicio de sesión',
+};
+
+/**
+ * Filas de contexto de la acción (S6) a partir de `detalles`.
+ *
+ * Tolera `detalles` ausente o con otra forma: en ese caso devuelve una lista vacía y
+ * el modal no muestra la sección, sin romper el resto del detalle.
+ */
+const filasDeContexto = (log) => {
+  const detalles = log?.detalles;
+  if (!detalles || typeof detalles !== 'object') return [];
+
+  const filas = [];
+
+  if (detalles.origin) {
+    filas.push({
+      label: 'Origen del cambio',
+      value: ETIQUETAS_ORIGEN[detalles.origin] ?? String(detalles.origin),
+      mono: !ETIQUETAS_ORIGEN[detalles.origin],
+    });
+  }
+
+  if (detalles.motivo) {
+    filas.push({
+      label: 'Motivo',
+      value: ETIQUETAS_MOTIVO[detalles.motivo] ?? String(detalles.motivo),
+      mono: !ETIQUETAS_MOTIVO[detalles.motivo],
+    });
+  }
+
+  // Revocación sin `motivo`: la provocó un administrador desde la lista de usuarios.
+  if (log?.accion === 'SESSION_REVOKE' && !detalles.motivo) {
+    filas.push({ label: 'Origen', value: 'Revocación administrativa' });
+  }
+
+  return filas;
+};
+
 /**
  * Modal de detalle técnico para un registro de auditoría.
  * Muestra payload completo (body, error, IP, User-Agent) en formato legible.
@@ -45,7 +90,11 @@ export default function AuditoriaDetailModal({ log }) {
     LOGIN: 'bg-tertiary-container/30 text-on-tertiary-container border-tertiary-container/40',
     LOGOUT: 'bg-secondary-container/20 text-on-secondary-container border-secondary-container/20',
     ACCESO_DENEGADO: 'bg-error-container/40 text-error border-error-container/50',
+    PASSWORD_CHANGE: 'bg-tertiary-container/30 text-on-tertiary-container border-tertiary-container/40',
+    SESSION_REVOKE: 'bg-error-container/20 text-error border-error-container/30',
   };
+
+  const filasContexto = filasDeContexto(log);
 
   return (
     <ModalShell maxWidth="max-w-2xl">
@@ -116,6 +165,20 @@ export default function AuditoriaDetailModal({ log }) {
             <span className="text-on-surface-variant text-label-sm block mb-0.5">URL</span>
             <span className="font-mono text-xs break-all text-on-surface">{log.url || '—'}</span>
           </div>
+
+          {/* Contexto de la acción: `origin` en PASSWORD_CHANGE, `motivo` en SESSION_REVOKE */}
+          {filasContexto.length > 0 && (
+            <div className="mt-md grid grid-cols-1 sm:grid-cols-2 gap-xs text-body-sm">
+              {filasContexto.map((fila) => (
+                <DetailRow
+                  key={fila.label}
+                  label={fila.label}
+                  value={fila.value}
+                  mono={fila.mono}
+                />
+              ))}
+            </div>
+          )}
         </section>
 
         {/* Contexto de Red */}

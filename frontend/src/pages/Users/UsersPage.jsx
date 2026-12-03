@@ -1,8 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
 import { useModalStore } from '../../stores/modalStore';
-import { useUsers, useDeleteUser, useUpdateUser } from '../../hooks/useUserQueries';
+import {
+  useUsers,
+  useDeleteUser,
+  useUpdateUser,
+  useRevokeUserSessions,
+  useInvalidarTrasReset,
+} from '../../hooks/useUserQueries';
+import { useCapabilities } from '../../hooks/useAuthQueries';
+import { userService } from '../../services/userService';
 import Button from '../../components/ui/Button';
 import Icon from '../../components/ui/Icon';
 import Avatar from '../../components/ui/Avatar';
@@ -13,6 +21,22 @@ export default function UsersPage() {
   const currentUser = useAuthStore((s) => s.user);
   const openModal = useModalStore((s) => s.openModal);
   const closeModal = useModalStore((s) => s.closeModal);
+
+  // Capacidades del servidor: `emailEnabled` habilita el reset por enlace y el alta
+  // por invitación. Con el flag apagado todo se comporta como antes (fail-closed).
+  const { capabilities } = useCapabilities();
+  const revokeSessionsMutation = useRevokeUserSessions();
+  const invalidarTrasReset = useInvalidarTrasReset();
+
+  // La contraseña temporal solo vive mientras esta página está en pantalla: al salir
+  // se descarta el modal para que no pueda volver a mostrarse al regresar.
+  useEffect(
+    () => () => {
+      const { modalType, closeModal: cerrar } = useModalStore.getState();
+      if (modalType === 'passwordTemporal') cerrar();
+    },
+    [],
+  );
 
   if (!currentUser || currentUser.role !== 'admin') {
     toast.error('No tiene permisos para acceder a esta sección.');
@@ -85,6 +109,75 @@ export default function UsersPage() {
     } catch (err) {
       toast.error(err.response?.data?.message || `Error al ${actionLabel} al usuario.`);
     }
+  };
+
+  // ── Reset administrativo de contraseña ────────────────────────────────────────
+  // La confirmación y el modo viven en `ResetPasswordModal`; el secreto temporal
+  // nunca entra en la caché de consultas ni en un store persistido.
+  const abrirResetPassword = (user) => {
+    openModal('resetPassword', {
+      user,
+      emailEnabled: capabilities.emailEnabled === true,
+      onConfirm: (modo) => ejecutarResetPassword(user, modo),
+    });
+  };
+
+  const ejecutarResetPassword = async (user, modo) => {
+    try {
+      const { data: envelope } = await userService.resetPassword(user.id, modo);
+      invalidarTrasReset(user.id);
+
+      if (modo === 'enlace') {
+        closeModal();
+        toast.success('Enlace de restablecimiento enviado al correo del usuario.');
+        return;
+      }
+
+      const passwordTemporal = envelope?.data?.passwordTemporal;
+
+      if (!passwordTemporal) {
+        closeModal();
+        toast.error('El servidor no devolvió la contraseña temporal. Revise la auditoría del reset.');
+        return;
+      }
+
+      // Se reemplaza el modal de confirmación por el de un solo uso. El valor solo
+      // viaja a las props del modal: no se registra, no se guarda y no se prefetchea.
+      openModal('passwordTemporal', {
+        password: passwordTemporal,
+        nombreUsuario: `${user.nombre} ${user.apellido}`.trim(),
+      });
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'No se pudo restablecer la contraseña.');
+      // El modal de confirmación queda abierto para reintentar.
+      throw err;
+    }
+  };
+
+  // ── Revocación de sesiones ───────────────────────────────────────────────────
+  const abrirRevocarSesiones = (user) => {
+    const esPropia = user.id === currentUser.id;
+
+    openModal('confirmAction', {
+      titulo: 'Revocar sesiones',
+      mensaje: `¿Desea cerrar todas las sesiones activas de ${user.nombre} ${user.apellido}?`,
+      detalle: esPropia
+        ? 'Se cerrará también su propia sesión: tendrá que iniciar sesión de nuevo.'
+        : 'El usuario tendrá que iniciar sesión de nuevo en cualquier dispositivo. La acción queda registrada en la auditoría.',
+      etiquetaConfirmar: 'Revocar sesiones',
+      tono: 'danger',
+      icono: 'logout',
+      onConfirm: async () => {
+        try {
+          await revokeSessionsMutation.mutateAsync(user.id);
+          closeModal();
+          toast.success('Sesiones revocadas exitosamente.');
+        } catch (err) {
+          toast.error(err.response?.data?.message || 'No se pudieron revocar las sesiones.');
+          throw err;
+        }
+      },
+    });
   };
 
   // Badge estético para Roles
@@ -275,6 +368,36 @@ export default function UsersPage() {
                               title="Editar usuario"
                             >
                               <Icon name="edit" size="18px" />
+                            </button>
+
+                            {/* Botón Restablecer contraseña */}
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                abrirResetPassword(user);
+                              }}
+                              disabled={user.id === currentUser.id}
+                              className="p-1.5 rounded-lg border border-outline-variant/20 text-on-surface-variant hover:text-primary hover:border-primary/30 hover:bg-primary/5 transition-all cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                              title={
+                                user.id === currentUser.id
+                                  ? 'Para su propia cuenta use Mi Perfil'
+                                  : 'Restablecer contraseña'
+                              }
+                            >
+                              <Icon name="lock_reset" size="18px" />
+                            </button>
+
+                            {/* Botón Revocar sesiones */}
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                abrirRevocarSesiones(user);
+                              }}
+                              disabled={revokeSessionsMutation.isPending}
+                              className="p-1.5 rounded-lg border border-outline-variant/20 text-on-surface-variant hover:text-error hover:border-error/30 hover:bg-error/5 transition-all cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                              title="Revocar sesiones"
+                            >
+                              <Icon name="logout" size="18px" />
                             </button>
 
                             {/* Botón Activar / Desactivar */}

@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuthStore } from '../../stores/authStore';
 import { useUserById, useCreateUser, useUpdateUser } from '../../hooks/useUserQueries';
+import { useCapabilities } from '../../hooks/useAuthQueries';
 import { createUserSchema, updateUserSchema } from '../../validations/user.js';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
@@ -21,6 +22,10 @@ export default function UserFormPage() {
   const { data: userData, isLoading: isQueryLoading, error: queryError } = useUserById(id);
   const createUserMutation = useCreateUser();
   const updateUserMutation = useUpdateUser();
+  // `modoAlta: 'invitacion'` solo tiene sentido con transporte de correo activo (S5).
+  // Con el flag apagado el selector no existe y el alta se envía como `password`.
+  const { capabilities } = useCapabilities();
+  const permiteInvitacion = capabilities.emailEnabled === true;
 
   const isLoading = isQueryLoading || createUserMutation.isPending || updateUserMutation.isPending;
 
@@ -32,6 +37,7 @@ export default function UserFormPage() {
     handleSubmit,
     setValue,
     reset,
+    watch,
     formState: { errors },
     setError,
   } = useForm({
@@ -42,6 +48,7 @@ export default function UserFormPage() {
       cedula: '',
       email: '',
       password: '',
+      modoAlta: 'password',
       role: 'usuario',
       telefono: '',
       direccion: '',
@@ -49,20 +56,29 @@ export default function UserFormPage() {
     },
   });
 
+  const modoAltaSeleccionado = watch('modoAlta', 'password');
+  // En modo invitación la contraseña la define el usuario desde el enlace: el campo
+  // no se muestra y el cuerpo no puede llevarla (el backend responde 400 si la lleva).
+  const ocultaPassword = permiteInvitacion && modoAltaSeleccionado === 'invitacion';
+
   if (!currentUser || currentUser.role !== 'admin') {
     toast.error('No tiene permisos para acceder a esta sección.');
     return <Navigate to="/" replace />;
   }
 
-  // Sincronizar la cédula de los estados locales al campo de react-hook-form
+  // Sincronizar la cédula de los estados locales al campo de react-hook-form.
+  // Solo en el alta: en edición la cédula es identidad inmutable y no es un campo del
+  // formulario ni del cuerpo de `PUT /api/users/:id`.
   useEffect(() => {
+    if (isEditMode) return;
+
     const cleanNum = cedulaNum.trim();
     if (cleanNum) {
       setValue('cedula', `${cedulaTipo}-${cleanNum}`, { shouldValidate: true });
     } else {
       setValue('cedula', '');
     }
-  }, [cedulaTipo, cedulaNum, setValue]);
+  }, [cedulaTipo, cedulaNum, setValue, isEditMode]);
 
   // Manejar errores de carga
   useEffect(() => {
@@ -87,19 +103,10 @@ export default function UserFormPage() {
         fechaNacimiento: userData.fechaNacimiento
           ? new Date(userData.fechaNacimiento).toISOString().split('T')[0]
           : '',
-        cedula: userData.cedula || '',
       });
 
-      // Desglosar cédula en estados locales
-      if (userData.cedula) {
-        const parts = userData.cedula.split('-');
-        if (parts.length === 2) {
-          setCedulaTipo(parts[0]);
-          setCedulaNum(parts[1]);
-        } else {
-          setCedulaNum(userData.cedula);
-        }
-      }
+      // La cédula no se edita: se muestra tal como la devuelve el servidor y no se
+      // carga en el formulario, así que no puede viajar en el payload.
     }
   }, [userData, reset]);
 
@@ -118,17 +125,29 @@ export default function UserFormPage() {
     try {
       const userData = { ...data };
 
-      // Remover password si está vacío en edición
-      if (isEditMode && !userData.password) {
-        delete userData.password;
-      }
-
       if (isEditMode) {
+        // Cuerpo de `PUT /api/users/:id`: solo campos actualizables. Ni `cedula`, ni
+        // `modoAlta`, ni `password` vacía (el contrato rechaza los tres).
+        delete userData.cedula;
+        delete userData.modoAlta;
+        if (!userData.password) {
+          delete userData.password;
+        }
         await updateUserMutation.mutateAsync({ id, data: userData });
         toast.success('Usuario actualizado exitosamente.');
       } else {
+        // Sin selector visible el alta siempre viaja como `password`, igual que antes
+        // de la migración; con invitación la contraseña no forma parte del cuerpo.
+        userData.modoAlta = permiteInvitacion ? (data.modoAlta || 'password') : 'password';
+        if (userData.modoAlta === 'invitacion') {
+          delete userData.password;
+        }
         await createUserMutation.mutateAsync(userData);
-        toast.success('Usuario registrado exitosamente.');
+        toast.success(
+          userData.modoAlta === 'invitacion'
+            ? 'Invitación enviada. El usuario definirá su contraseña desde el enlace.'
+            : 'Usuario registrado exitosamente.',
+        );
       }
       navigate('/usuarios');
     } catch (err) {
@@ -225,6 +244,37 @@ export default function UserFormPage() {
             />
 
             {/* Cédula Combinada */}
+            {/* Cédula: en el alta es obligatoria; en edición es identidad inmutable. */}
+            {isEditMode ? (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <label className="block text-label-lg font-label-lg text-on-surface-variant">
+                    Cédula
+                  </label>
+                  <span className="text-[11px] text-outline flex items-center gap-0.5">
+                    <Icon name="lock" size="12px" /> Inmutable
+                  </span>
+                </div>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-outline">
+                    <Icon name="badge" size="20px" />
+                  </span>
+                  <input
+                    type="text"
+                    value={userData?.cedula || '—'}
+                    disabled
+                    readOnly
+                    className="w-full bg-surface-container-low/70 border border-outline-variant/30 rounded-lg pl-10 pr-10 py-3 text-body-md text-on-surface-variant font-montserrat opacity-80 cursor-not-allowed select-all"
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-outline">
+                    <Icon name="lock" size="18px" />
+                  </span>
+                </div>
+                <p className="text-[11px] text-outline mt-0.5">
+                  La cédula identifica al usuario y no se puede modificar.
+                </p>
+              </div>
+            ) : (
             <div className="space-y-1">
               <label className="block text-label-lg font-label-lg text-on-surface-variant">
                 Cédula {!isReadOnly && <span className="text-error font-bold">*</span>}
@@ -279,6 +329,7 @@ export default function UserFormPage() {
                 </p>
               )}
             </div>
+            )}
 
             <Input
               label="Fecha de Nacimiento"
@@ -323,7 +374,54 @@ export default function UserFormPage() {
               {...register('email')}
             />
 
-            {!isReadOnly && (
+            {/* Modo de alta: solo con transporte de correo activo (§S5, S7). */}
+            {!isReadOnly && !isEditMode && permiteInvitacion && (
+              <div className="space-y-1">
+                <label className="block text-label-lg font-label-lg text-on-surface-variant">
+                  Modo de alta <span className="text-error font-bold">*</span>
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none">
+                    <Icon name="how_to_reg" size="20px" />
+                  </span>
+                  <select
+                    className={`
+                      w-full bg-surface-container-low border rounded-lg
+                      pl-10 pr-10 py-3 text-body-md text-on-surface
+                      font-montserrat focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary
+                      transition-all duration-200 appearance-none cursor-pointer
+                      ${errors.modoAlta ? 'border-error focus:ring-error/30 focus:border-error' : 'border-outline-variant/40 hover:border-outline'}
+                    `}
+                    {...register('modoAlta', {
+                      onChange: (e) => {
+                        // El contrato rechaza una contraseña junto a `invitacion`:
+                        // al cambiar de modo se descarta el valor ya escrito.
+                        if (e.target.value === 'invitacion') setValue('password', '');
+                      },
+                    })}
+                  >
+                    <option value="password">Contraseña definida por el administrador</option>
+                    <option value="invitacion">Invitación por correo electrónico</option>
+                  </select>
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none">
+                    <Icon name="arrow_drop_down" />
+                  </span>
+                </div>
+                {errors.modoAlta && (
+                  <p className="text-label-sm text-error flex items-center gap-1 mt-1">
+                    <Icon name="error" size="14px" />
+                    {errors.modoAlta.message}
+                  </p>
+                )}
+                <p className="text-[11px] text-outline mt-0.5">
+                  {modoAltaSeleccionado === 'invitacion'
+                    ? 'Se enviará un enlace de un solo uso al correo indicado; el usuario definirá su contraseña.'
+                    : 'El usuario inicia sesión con la contraseña que defina aquí.'}
+                </p>
+              </div>
+            )}
+
+            {!isReadOnly && !ocultaPassword && (
               <Input
                 label={isEditMode ? 'Nueva Contraseña' : 'Contraseña'}
                 type="password"

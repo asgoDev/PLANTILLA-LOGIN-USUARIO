@@ -12,6 +12,27 @@ import Icon from '../../components/ui/Icon';
 import Avatar from '../../components/ui/Avatar';
 import toast from 'react-hot-toast';
 
+const MENSAJE_EMAIL_RESTRINGIDO =
+  'El correo electrónico solo lo puede cambiar un administrador.';
+
+/**
+ * Mensaje de error del guardado del perfil.
+ *
+ * El perfil ya no envía `email`; si el servidor rechaza el cuerpo porque alguien lo
+ * forzó, se muestra el mensaje del campo `email` que devuelve el contrato
+ * (`errors: [{ campo, mensaje }]`) en lugar del genérico «Error de validación».
+ */
+const mensajeDeErrorDePerfil = (err) => {
+  const datos = err?.response?.data;
+  const errores = Array.isArray(datos?.errors) ? datos.errors : [];
+  const errorEmail = errores.find((e) => e?.campo === 'email');
+
+  if (errorEmail?.mensaje) return errorEmail.mensaje;
+  if (errores.some((e) => e?.campo === 'email')) return MENSAJE_EMAIL_RESTRINGIDO;
+
+  return datos?.message || 'Error al actualizar el perfil';
+};
+
 export default function ProfilePage() {
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
@@ -42,7 +63,6 @@ export default function ProfilePage() {
     defaultValues: {
       nombre: '',
       apellido: '',
-      email: '',
       telefono: '',
       direccion: '',
     },
@@ -68,7 +88,6 @@ export default function ProfilePage() {
       reset({
         nombre: profile.nombre || '',
         apellido: profile.apellido || '',
-        email: profile.email || '',
         telefono: profile.telefono || '',
         direccion: profile.direccion || '',
       });
@@ -183,11 +202,12 @@ export default function ProfilePage() {
   // Envío del formulario de perfil
   const onSubmit = async (data) => {
     try {
+      // `email` no forma parte del perfil editable: no está en el schema ni en el
+      // payload. Si el servidor aun así lo rechazara, se muestra su mensaje exacto.
       await updateProfileMutation.mutateAsync(data);
       toast.success('Perfil actualizado correctamente.');
     } catch (err) {
-      const serverMessage = err.response?.data?.message || 'Error al actualizar el perfil';
-      toast.error(serverMessage);
+      toast.error(mensajeDeErrorDePerfil(err));
     }
   };
 
@@ -225,7 +245,6 @@ export default function ProfilePage() {
       reset({
         nombre: profile.nombre || '',
         apellido: profile.apellido || '',
-        email: profile.email || '',
         telefono: profile.telefono || '',
         direccion: profile.direccion || '',
       });
@@ -521,15 +540,35 @@ export default function ProfilePage() {
           </div>
 
           <div className="p-lg grid grid-cols-1 md:grid-cols-2 gap-lg">
-            {/* Email */}
-            <Input
-              label="Correo Electrónico *"
-              type="email"
-              icon="mail"
-              placeholder="ejemplo@correo.com"
-              error={errors.email?.message}
-              {...register('email')}
-            />
+            {/* Email (Solo Lectura) — lo cambia únicamente un administrador (§3.2) */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between">
+                <label className="block text-label-lg font-label-lg text-on-surface-variant">
+                  Correo Electrónico
+                </label>
+                <span className="text-[11px] text-outline flex items-center gap-0.5">
+                  <Icon name="lock" size="12px" /> Inmutable
+                </span>
+              </div>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-outline">
+                  <Icon name="mail" size="20px" />
+                </span>
+                <input
+                  type="email"
+                  value={profile?.email || ''}
+                  disabled
+                  readOnly
+                  className="w-full bg-surface-container-low/70 border border-outline-variant/30 rounded-lg pl-10 pr-10 py-3 text-body-md text-on-surface-variant font-montserrat opacity-80 cursor-not-allowed select-all"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-outline">
+                  <Icon name="lock" size="18px" />
+                </span>
+              </div>
+              <p className="text-[11px] text-outline mt-0.5">
+                Para cambiar su correo, consulte con un administrador.
+              </p>
+            </div>
 
             {/* Teléfono */}
             <Input

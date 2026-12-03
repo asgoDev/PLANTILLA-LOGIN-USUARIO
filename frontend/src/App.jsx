@@ -2,9 +2,12 @@ import { useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './stores/authStore';
 import { useUiStore } from './stores/uiStore';
+import { useCapabilities } from './hooks/useAuthQueries';
 import ProtectedRoute from './components/layout/ProtectedRoute';
 import AppLayout from './components/layout/AppLayout';
 import LoginPage from './pages/Login/LoginPage';
+import ForgotPasswordPage from './pages/Auth/ForgotPasswordPage';
+import ResetPasswordPage from './pages/Auth/ResetPasswordPage';
 import DashboardPage from './pages/Dashboard/DashboardPage';
 import NotFoundPage from './pages/NotFoundPage';
 import UsersPage from './pages/Users/UsersPage';
@@ -18,6 +21,12 @@ function App() {
   const inicializando = useAuthStore((s) => s.inicializando);
   const checkAuth = useAuthStore((s) => s.checkAuth);
   const theme = useUiStore((s) => s.theme);
+
+  // Rutas de recuperación condicionadas (§S5, S7): con el flag apagado el servidor no
+  // monta `forgot-password`/`reset-password`, así que `/recuperar` y `/restablecer`
+  // renderizan el mismo `NotFound` que cualquier ruta inexistente.
+  const { capabilities } = useCapabilities();
+  const recuperacionDisponible = capabilities.recoveryEnabled === true;
 
   // ── Verificación de sesión al montar ────────────────────────────
   // La sesión vive en una cookie HttpOnly: se pregunta al servidor siempre, sin
@@ -72,6 +81,16 @@ function App() {
       <Route
         path="/login"
         element={isAuthenticated ? <Navigate to="/" replace /> : <LoginPage />}
+      />
+
+      <Route
+        path="/recuperar"
+        element={recuperacionDisponible ? <ForgotPasswordPage /> : <NotFoundPage />}
+      />
+
+      <Route
+        path="/restablecer"
+        element={recuperacionDisponible ? <ResetPasswordPage /> : <NotFoundPage />}
       />
 
       <Route element={<ProtectedRoute />}>
