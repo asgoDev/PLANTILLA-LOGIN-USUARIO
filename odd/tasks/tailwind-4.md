@@ -94,6 +94,8 @@ No existen en `tailwind.config.js`, así que hoy no renderizan nada. Al quitarla
 
 Antes de borrar, confirmá con grep que no hay ninguna definición de esos nombres en `index.css` ni en la config. Si alguna sí existe, la tarea es distinta: **no la borres**, reportalo.
 
+**Verificado al escribir este plan**: ninguna de las doce está definida. Ojo con una trampa: `index.css:831` define `.animate-fade-in-up`, que **no** es `animate-fade-in`. El primero se usa y existe; el segundo no existe en ningún lado, así que las tres apariciones de `ProfilePage.jsx` se pueden borrar sin efecto visual.
+
 ### T1.2 — Fijar color a los cuatro bordes
 
 Hoy dependen del default de Tailwind (`gray-200`); en v4 el default pasa a `currentColor` y se verían distintos.
