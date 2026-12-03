@@ -56,6 +56,10 @@ export function useForgotPassword() {
  *
  * Sin invalidación por el mismo motivo: el flujo ocurre sin sesión y se cierra con la
  * navegación a `/login`. El token no se guarda en ningún estado persistente.
+ *
+ * No confundir con `useResetAdminPassword` (`useUserQueries`): ese es una acción plana
+ * y no una mutación porque devuelve la contraseña temporal del usuario, que no debe
+ * entrar en la caché de mutaciones.
  */
 export function useResetPassword() {
   return useMutation({

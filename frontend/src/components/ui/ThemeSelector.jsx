@@ -10,12 +10,12 @@ import Icon from './Icon';
  * apertura ni cierre por click-fuera. Las opciones salen de `siteConfig.themes`,
  * la lista canónica; el store valida el valor y lo persiste en `ui-storage`.
  */
-export default function ThemeSelector({ className = '' }) {
+export default function ThemeSelector() {
   const theme = useUiStore((s) => s.theme);
   const setTheme = useUiStore((s) => s.setTheme);
 
   return (
-    <div className={`flex items-center gap-xs ${className}`}>
+    <div className="flex items-center gap-xs">
       <label
         htmlFor="selector-tema"
         className="flex items-center gap-xs text-label-sm font-label-sm text-on-surface-variant cursor-pointer"

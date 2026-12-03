@@ -23,13 +23,14 @@ function HeroSection({ user }) {
   return (
     <div className="relative overflow-hidden rounded-xl bg-primary text-on-primary shadow-lg">
       {/*
-        El degradado original (primary → primary-container) se mantiene, pero al
-        25 % de opacidad sobre el primario sólido. Motivo: en `dark`, `midnight` y
-        `matrix` el texto legible sobre `primary` es oscuro (`--color-on-primary`)
-        y `primary-container` también es oscuro, así que un degradado a plena
-        opacidad deja el texto por debajo de 3:1 en algún punto del recorrido.
-        Acotada la mezcla al 25 %, `--color-on-primary` conserva ≥4,5:1 en los 8
-        temas (peor caso: midnight ≈5,6:1) y se conserva la profundidad visual.
+        El degradado (primary → primary-container) va al 25 % de opacidad sobre el
+        primario sólido. Motivo: en los temas oscuros el texto legible sobre `primary`
+        es oscuro (`--color-on-primary`) y `primary-container` también lo es, así que un
+        degradado a plena opacidad hunde el contraste del texto en algún punto del
+        recorrido. Con la mezcla acotada al 25 % el texto mantiene el mínimo de 4,5:1
+        en los temas verificados y se conserva la profundidad visual. El número no está
+        fijado a ningún tema: si cambiás un token de la paleta, volvé a medir el
+        contraste del texto sobre el gradiente.
       */}
       <div
         aria-hidden="true"
@@ -38,8 +39,8 @@ function HeroSection({ user }) {
 
       <div className="relative flex items-start justify-between p-8">
         <div>
-          {/* Sin opacidad sobre el texto: `on-primary/70` y `/80` caían a 3,3:1
-              en los temas con primario claro (ocean). La jerarquía la dan el
+          {/* Sin opacidad sobre el texto: con alfa bajo, `on-primary` no alcanza el
+              mínimo de 4,5:1 en los temas de primario claro. La jerarquía la dan el
               tamaño y el peso tipográfico, no el alfa. */}
           <p className="text-body-md text-on-primary mb-1">{greeting()},</p>
           <h1 className="text-headline-lg font-headline-lg mb-2">

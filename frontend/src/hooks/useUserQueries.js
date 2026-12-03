@@ -86,15 +86,21 @@ export function useInvalidarTrasReset() {
 }
 
 /**
- * Reset administrativo de contraseña (§3.2, S5).
+ * Reset administrativo de contraseña (§3.2, S5): devuelve una **acción async plana**,
+ * no el objeto de `useMutation`.
  *
- * Encadena el servicio y la invalidación para que la página no conozca `services/`.
- * No se envuelve en `useMutation` a propósito (ver `useInvalidarTrasReset`): la
- * contraseña temporal quedaría retenida en la caché de mutaciones. La función devuelve
- * el envelope tal cual para que la página extraiga el secreto y lo entregue en el acto
- * al modal de un solo uso.
+ * Motivo: es el único flujo que devuelve un secreto —la contraseña temporal— y ese
+ * valor no debe quedar retenido en la caché de mutaciones (ni en sus devtools). Por
+ * eso `useMutation` está descartado aquí a propósito (ver también
+ * `useInvalidarTrasReset`). Encadena el servicio y la invalidación para que la página
+ * no conozca `services/`, y devuelve el envelope tal cual para que `UsersPage`
+ * extraiga el secreto y lo entregue en el acto al modal de un solo uso.
+ *
+ * No confundir con `useResetPassword` (`useAuthQueries`): ese sí es una mutación porque
+ * restablece la contraseña propia desde el enlace de un solo uso y no devuelve secreto
+ * alguno.
  */
-export function useResetUserPassword() {
+export function useResetAdminPassword() {
   const invalidarTrasReset = useInvalidarTrasReset();
   return async (id, modo) => {
     const respuesta = await userService.resetPassword(id, modo);

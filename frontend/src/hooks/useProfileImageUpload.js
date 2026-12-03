@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { uploadImageToCloudinary } from '../services/cloudinaryService';
 
 /**
@@ -9,8 +9,33 @@ import { uploadImageToCloudinary } from '../services/cloudinaryService';
  * resultante se persiste después con `useUpdateProfilePhoto`. El hook existe para que
  * la página no importe `services/` y el flujo quede página → hook → servicio.
  *
- * @returns {(archivo: File) => Promise<{ url: string, isMock: boolean }>}
+ * El estado de la subida vive aquí, no en la página: `subiendo` cubre el tramo que
+ * dura el servicio y `error` conserva el último fallo. `subirImagen` no lo silencia
+ * —relanza el error— para que quien llama decida qué mostrar; `ProfilePage` mantiene
+ * su `try/catch` porque muestra su propio toast y limpia el `input` en el `finally`.
+ *
+ * @returns {{
+ *   subirImagen: (archivo: File) => Promise<{ url: string, isMock: boolean }>,
+ *   subiendo: boolean,
+ *   error: unknown,
+ * }}
  */
 export function useProfileImageUpload() {
-  return useCallback((archivo) => uploadImageToCloudinary(archivo), []);
+  const [subiendo, setSubiendo] = useState(false);
+  const [error, setError] = useState(null);
+
+  const subirImagen = useCallback(async (archivo) => {
+    setSubiendo(true);
+    setError(null);
+    try {
+      return await uploadImageToCloudinary(archivo);
+    } catch (err) {
+      setError(err);
+      throw err;
+    } finally {
+      setSubiendo(false);
+    }
+  }, []);
+
+  return { subirImagen, subiendo, error };
 }

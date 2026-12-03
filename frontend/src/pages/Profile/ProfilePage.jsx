@@ -42,10 +42,14 @@ export default function ProfilePage() {
   const updateProfileMutation = useUpdateProfile();
   const updatePhotoMutation = useUpdateProfilePhoto();
   const changePasswordMutation = useChangePassword();
-  const subirImagenPerfil = useProfileImageUpload();
+  // La subida de la foto trae su propio estado: la página no maneja el flag de
+  // «subiendo» ni el error (ver `useProfileImageUpload`).
+  const { subirImagen: subirImagenPerfil, subiendo: subiendoImagen } = useProfileImageUpload();
 
-  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [photoPreview, setPhotoPreview] = useState(null);
+  // Mientras se sube la imagen o se guarda/borra la foto en el backend, los botones
+  // de foto quedan deshabilitados (mismo comportamiento que antes del cambio).
+  const subiendoFoto = subiendoImagen || updatePhotoMutation.isPending;
 
   // ── Estado modal de countdown post-cambio de contraseña ─────────────────────
   const [showLogoutModal, setShowLogoutModal] = useState(false);
@@ -158,7 +162,6 @@ export default function ProfilePage() {
     }
 
     try {
-      setIsUploadingPhoto(true);
       const toastId = toast.loading('Procesando y cargando imagen...');
 
       // Subida de la imagen a través del hook (página → hook → servicio)
@@ -178,7 +181,6 @@ export default function ProfilePage() {
       console.error(err);
       toast.error('Error al actualizar la foto de perfil.');
     } finally {
-      setIsUploadingPhoto(false);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
@@ -188,15 +190,12 @@ export default function ProfilePage() {
   // Eliminar foto de perfil
   const handleRemovePhoto = async () => {
     try {
-      setIsUploadingPhoto(true);
       await updatePhotoMutation.mutateAsync(null);
       setPhotoPreview(null);
       toast.success('Foto de perfil eliminada.');
     } catch (err) {
       console.error(err);
       toast.error('Error al eliminar la foto de perfil.');
-    } finally {
-      setIsUploadingPhoto(false);
     }
   };
 
@@ -348,11 +347,11 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                disabled={isUploadingPhoto}
+                disabled={subiendoFoto}
                 className="absolute bottom-1 right-1 p-2.5 rounded-full bg-primary text-on-primary shadow-md hover:bg-primary/90 hover:scale-105 active:scale-95 transition-all cursor-pointer flex items-center justify-center ring-2 ring-surface-container-lowest"
                 title="Cambiar foto de perfil"
               >
-                {isUploadingPhoto ? (
+                {subiendoFoto ? (
                   <span className="w-4 h-4 border-2 border-on-primary border-t-transparent rounded-full animate-spin" />
                 ) : (
                   <Icon name="photo_camera" size="18px" />
@@ -410,7 +409,7 @@ export default function ProfilePage() {
                   variant="ghost"
                   size="sm"
                   onClick={handleRemovePhoto}
-                  disabled={isUploadingPhoto}
+                  disabled={subiendoFoto}
                   className="text-error hover:bg-error/10 hover:text-error text-label-sm"
                   icon={<Icon name="delete" size="16px" />}
                 >

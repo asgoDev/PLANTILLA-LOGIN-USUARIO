@@ -7,7 +7,7 @@ import {
   useDeleteUser,
   useUpdateUser,
   useRevokeUserSessions,
-  useResetUserPassword,
+  useResetAdminPassword,
 } from '../../hooks/useUserQueries';
 import { useCapabilities } from '../../hooks/useAuthQueries';
 import Button from '../../components/ui/Button';
@@ -25,7 +25,7 @@ export default function UsersPage() {
   // por invitación. Con el flag apagado todo se comporta como antes (fail-closed).
   const { capabilities } = useCapabilities();
   const revokeSessionsMutation = useRevokeUserSessions();
-  const resetPasswordAdmin = useResetUserPassword();
+  const resetPasswordAdmin = useResetAdminPassword();
 
   // La contraseña temporal solo vive mientras esta página está en pantalla: al salir
   // se descarta el modal para que no pueda volver a mostrarse al regresar.
