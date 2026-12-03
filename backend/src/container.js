@@ -3,7 +3,7 @@ import UserRepository from './modules/users/user.repository.js';
 import AuditoriaRepository from './modules/auditoria/auditoria.repository.js';
 
 // ── Autenticación (Better Auth, sesión por cookie) ──
-import { getAuth } from './modules/auth/better-auth.js';
+import { configurarObservadorDeRevocaciones, getAuth } from './modules/auth/better-auth.js';
 
 // ── Providers ──
 import createDashboardProviders from './modules/dashboard/providers/index.js';
@@ -66,6 +66,27 @@ const auditoriaService = new AuditoriaService({ auditoriaRepository });
 const provisionService = new ProvisionService({ getAuth, userRepository, emailService });
 const userService = new UserService({ userRepository, authService, provisionService, emailService });
 const profileService = new ProfileService({ userRepository, authService });
+
+// 3b. Auditoría de la sesión única (S6, R-28).
+//     El hook `session.create.before` de better-auth.js borra las sesiones previas de
+//     cada login nuevo y no tiene acceso a `req`: avisa aquí y desde aquí se escribe
+//     el registro `SESSION_REVOKE`. `AuditoriaService.create` absorbe sus errores, así
+//     que un fallo de auditoría nunca rompe el login (§6 S3).
+configurarObservadorDeRevocaciones(async ({ usuarioId, motivo, revocadas, ip, userAgent }) => {
+  await auditoriaService.create({
+    usuario_id: usuarioId,
+    accion: 'SESSION_REVOKE',
+    modulo: 'AUTH',
+    resultado: 'EXITOSO',
+    statusCode: 200,
+    recurso_id: null,
+    url: '/api/auth/login',
+    metodo: 'POST',
+    ip,
+    userAgent,
+    detalles: { motivo, revocadas },
+  });
+});
 
 // 3. Controllers (reciben services)
 const authController = new AuthController({ authService, emailService });

@@ -11,7 +11,11 @@
  * - `session.expiresIn = 28800` y `updateAge = expiresIn`: 8 h fijas, sin
  *   renovación deslizante (S1).
  * - `databaseHooks.session.create.before`: sesión única; cada login revoca la
- *   anterior (R-28, S1/S4).
+ *   anterior (R-28, S1/S4). Cuando había sesiones previas, el hook notifica al
+ *   observador registrado con `configurarObservadorDeRevocaciones` para que la
+ *   auditoría registre `SESSION_REVOKE` (S6). El hook NO escribe en la base de
+ *   auditoría: no conoce `req` ni el servicio de auditoría, y un fallo aquí no debe
+ *   romper el login (fire-and-forget).
  * - `rateLimit.enabled = false`: se conservan los limitadores de Express (S1).
  * - `disableSignUp: true`: el alta solo ocurre por `createUser` del plugin admin.
  * - El plugin `admin` se carga **solo del lado servidor**; no se monta el handler
@@ -30,6 +34,59 @@ import { admin } from 'better-auth/plugins';
 
 /** Duración fija de la sesión: 8 horas, en segundos (S1). */
 export const SESSION_EXPIRES_IN = 8 * 60 * 60; // 28800
+
+/**
+ * Observador de revocaciones por login nuevo (S6, R-28).
+ *
+ * Se inyecta desde `container.js` para no invertir la dependencia: `container.js`
+ * importa `getAuth` de este módulo, así que este módulo no puede importar el
+ * contenedor. El observador recibe `{ usuarioId, motivo, revocadas, ip, userAgent }`
+ * y su resultado nunca afecta al login.
+ */
+let observadorDeRevocaciones = null;
+
+/**
+ * Registra el observador que audita las revocaciones de sesión.
+ *
+ * @param {(datos: { usuarioId: string, motivo: string, revocadas: number, ip: string|null, userAgent: string|null }) => Promise<void>} observador
+ */
+export const configurarObservadorDeRevocaciones = (observador) => {
+    observadorDeRevocaciones = observador;
+};
+
+/**
+ * Cuenta las sesiones abiertas de un usuario antes de revocarlas.
+ *
+ * `internalAdapter.deleteUserSessions` no devuelve el número de filas borradas, así
+ * que la única forma de distinguir «había una sesión activa» de «primer login» es
+ * contar antes. Un fallo de la cuenta se trata como 0: no se inventa una revocación.
+ *
+ * @param {object} contexto AuthContext
+ * @param {string} usuarioId
+ * @returns {Promise<number>}
+ */
+const contarSesionesDeUsuario = async (contexto, usuarioId) => {
+    try {
+        const sesiones = await contexto?.adapter?.findMany({
+            model: 'session',
+            where: [{ field: 'userId', value: usuarioId }],
+        });
+        return Array.isArray(sesiones) ? sesiones.length : 0;
+    } catch {
+        return 0;
+    }
+};
+
+/** Notifica al observador sin poder romper la creación de la sesión. */
+const notificarRevocacion = async (datos) => {
+    if (!observadorDeRevocaciones) return;
+
+    try {
+        await observadorDeRevocaciones(datos);
+    } catch {
+        // Fire-and-forget: la auditoría nunca rompe el login (§6 S3)
+    }
+};
 
 /** Cabecera desde la que Better Auth toma la IP de la sesión (H-03). */
 export const CABECERA_IP_CLIENTE = 'x-real-ip';
@@ -114,13 +171,27 @@ export const construirOpciones = (database) => ({
     },
     // R-28: la sesión única NO es nativa. Antes de crear una sesión se borran las que
     // el usuario tuviera abiertas, de modo que un login nuevo invalida el anterior.
+    // Si había alguna, se notifica para auditar `SESSION_REVOKE` (S6): el hook no
+    // escribe auditoría directamente, solo avisa al observador del contenedor.
     databaseHooks: {
         session: {
             create: {
                 before: async (sesion, contexto) => {
                     const adaptador = contexto?.context?.internalAdapter;
                     if (!sesion?.userId || !adaptador?.deleteUserSessions) return;
+
+                    const revocadas = await contarSesionesDeUsuario(contexto?.context, sesion.userId);
                     await adaptador.deleteUserSessions(sesion.userId);
+
+                    if (revocadas > 0) {
+                        await notificarRevocacion({
+                            usuarioId: String(sesion.userId),
+                            motivo: 'nuevo-login',
+                            revocadas,
+                            ip: sesion.ipAddress ?? null,
+                            userAgent: sesion.userAgent ?? null,
+                        });
+                    }
                 },
             },
         },

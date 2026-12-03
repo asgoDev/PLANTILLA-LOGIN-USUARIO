@@ -370,9 +370,9 @@ Requiere `authenticate` + `authorize('admin')`.
 |---|---|---|---|
 | `page` | number | 1 | — |
 | `limit` | number | 50 | Máximo 100 aplicado en controller |
-| `usuario_id` | string | — | ObjectId exacto o búsqueda por nombre/apellido/email/cédula (regex escapado) |
+| `usuario_id` | string | — | Id String de 32 caracteres alfanuméricos, o búsqueda por nombre/apellido/email/cédula (regex escapado). Cualquier otro formato se trata como término de búsqueda: nunca responde 500 por conversión |
 | `modulo` | string | — | Se normaliza a mayúsculas |
-| `accion` | string | — | `CREAR`, `ACTUALIZAR`, `ELIMINAR`, `LOGIN`, `LOGOUT`, `ACCESO_DENEGADO` |
+| `accion` | string | — | `CREAR`, `ACTUALIZAR`, `ELIMINAR`, `LOGIN`, `LOGOUT`, `ACCESO_DENEGADO`, `PASSWORD_CHANGE`, `SESSION_REVOKE` |
 | `resultado` | string | — | `EXITOSO`, `FALLIDO` |
 | `desde` | ISO date | — | Límite inferior de `fecha` |
 | `hasta` | ISO date | — | Límite superior; se ajusta a 23:59:59.999 UTC |
@@ -383,29 +383,40 @@ Requiere `authenticate` + `authorize('admin')`.
 ```json
 {
   "id": "66f000000000000000000010",
-  "modulo": "USERS",
-  "accion": "CREAR",
+  "modulo": "PROFILE",
+  "accion": "PASSWORD_CHANGE",
   "resultado": "EXITOSO",
-  "statusCode": 201,
-  "metodo": "POST",
-  "url": "/api/users",
-  "recurso_id": "66f000000000000000000001",
+  "statusCode": 200,
+  "metodo": "PUT",
+  "url": "/api/profile/password",
+  "recurso_id": null,
   "usuario": {
-    "id": "66f000000000000000000002",
-    "nombre": "Admin",
-    "apellido": "Ejemplo",
-    "email": "admin@example.com",
-    "cedula": "V-12345678"
+    "id": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+    "nombre": "Ana",
+    "apellido": "Perez",
+    "email": "ana@example.com",
+    "cedula": "V-2233445"
   },
   "ip": "::1",
   "userAgent": "Mozilla/5.0",
-  "detalles": { "body": { "nombre": "Usuario" } },
+  "detalles": {
+    "body": {
+      "currentPassword": "[PROTEGIDO]",
+      "newPassword": "[PROTEGIDO]",
+      "confirmPassword": "[PROTEGIDO]"
+    },
+    "origin": "self"
+  },
   "fecha": "2026-11-04T12:00:00.000Z"
 }
 ```
 
-- `usuario` puede ser `null` o `{ "id": "..." }` si no se pobló.
-- **Trampa:** en rutas `/api/v1/...` el `modulo` se registra como `V1`, y con query string puede incluirlo (R-06).
+- `usuario_id` es String: el id que emite better-auth (32 caracteres alfanuméricos). `usuario` puede ser `null` o `{ "id": "..." }` si no se pobló; el `_id` nunca se expone.
+- `detalles.body` es el body del request con secretos y PII sustituidos por `[PROTEGIDO]` (contraseñas, tokens, `email`, `cedula`, recursivo y sin distinguir mayúsculas). Si queda vacío no se persiste la clave (`minimize`).
+- `detalles.origin`: `'self'` en `PUT /api/profile/password`, `'admin-reset'` en `POST /api/users/:id/reset-password`.
+- `SESSION_REVOKE`: `POST /api/users/:id/revoke-sessions` (lo audita el admin; `recurso_id` es el usuario revocado) y el login que invalida una sesión previa (`detalles.motivo = 'nuevo-login'`, `detalles.revocadas` = número de sesiones borradas).
+- Un fallo de escritura de auditoría nunca altera la respuesta de la operación principal.
+- **Trampa:** en rutas `/api/v1/...` el `modulo` se registra como `V1`, y con query string puede incluirlo (R-06). La acción auditada, en cambio, se resuelve con la ruta normalizada (`/api/v1/profile/password` produce `PASSWORD_CHANGE`).
 
 ### 6.2 `GET /api/auditoria/modules`
 

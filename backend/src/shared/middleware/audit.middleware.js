@@ -1,4 +1,20 @@
 /**
+ * audit.middleware.js — auditoría global de escrituras (S6).
+ *
+ * Responsabilidades:
+ *  - elegir la acción auditada (incluidas `PASSWORD_CHANGE` y `SESSION_REVOKE`);
+ *  - sustituir PII (`email`, `cedula`) y secretos (contraseñas, tokens) antes de
+ *    persistir, sin borrar la clave: el campo queda visible y enmascarado;
+ *  - conservar el fire-and-forget: un fallo de escritura de auditoría NUNCA rompe la
+ *    operación principal (§6 S3).
+ *
+ * La revocación que provoca un login nuevo no ocurre en una petición normal: la
+ * ejecuta el hook `session.create.before` de `better-auth.js`, que notifica a su
+ * observador (registrado en `container.js`) y ese observador escribe el registro
+ * `SESSION_REVOKE`. Aquí solo se cubren las rutas HTTP.
+ */
+
+/**
  * Mapa de método HTTP → acción de auditoría
  */
 const METHOD_ACTION_MAP = {
@@ -7,6 +23,22 @@ const METHOD_ACTION_MAP = {
   PATCH:  'ACTUALIZAR',
   DELETE: 'ELIMINAR',
 };
+
+/** Reset administrativo de contraseña: `POST /api/users/:id/reset-password` (S2, S6). */
+const RUTA_RESET_ADMIN = /^\/api\/users\/[^/]+\/reset-password$/;
+
+/**
+ * Ruta normalizada del request: sin query, sin barra final y con el alias versionado
+ * `/api/v1` reducido a `/api`, para que la regla no dependa del montaje.
+ *
+ * @param {import('express').Request} req
+ * @returns {string}
+ */
+const normalizarRuta = (req) =>
+  req.originalUrl
+    .split('?')[0]
+    .replace(/\/+$/, '')
+    .replace(/^\/api\/v1(?=\/)/, '/api');
 
 /**
  * Extrae el módulo a partir de la ruta del request.
@@ -42,14 +74,32 @@ const extractResourceId = (req, responseBody) => {
 };
 
 /**
- * Patrón regex para detectar nombres de campos sensibles
- * en cualquier nivel de anidación del objeto.
+ * Nombre de campo cuyo valor nunca se audita (contraseñas y material de sesión).
+ * `currentPassword` estaba ausente y se filtraba al auditar `PUT /profile/password`.
  */
-const SENSITIVE_KEYS = /^(password|confirmPassword|newPassword|oldPassword|accessToken|refreshToken|token|secret|pin|creditCard|cvv|ssn)$/i;
+const CLAVES_SENSIBLES = /^(password|currentPassword|confirmPassword|newPassword|oldPassword|passwordTemporal|accessToken|refreshToken|token|secret|pin|creditCard|cvv|ssn)$/i;
 
 /**
- * Elimina campos sensibles del body de forma recursiva
- * antes de guardar en auditoría.
+ * Datos personales que se enmascaran en el body auditado (S6): se mantiene la clave
+ * —para que el registro sea legible— y se sustituye el valor.
+ *
+ * `identifier` es la credencial de `POST /auth/login` (§S2) y puede ser el email o la
+ * cédula del usuario: sin esta clave, el email del intento de login se guardaría en
+ * claro en cada fila de auditoría. `correo` e `identificador` son los alias en español
+ * del mismo dato, para que un cambio de nombre del campo no reabra la fuga.
+ */
+const CLAVES_PII = /^(email|cedula|correo|identificador|identifier)$/i;
+
+/**
+ * Valor que sustituye secretos y PII. Es un enmascarado total, no parcial: el dominio
+ * del correo y el número de cédula tampoco son necesarios para auditar y cualquier
+ * fragmento reduce la protección sin aportar trazabilidad.
+ */
+const VALOR_PROTEGIDO = '[PROTEGIDO]';
+
+/**
+ * Sustituye secretos y PII en cualquier nivel de anidación (claves sin distinguir
+ * mayúsculas/minúsculas) antes de guardar en auditoría.
  */
 const sanitizeBody = (obj) => {
   if (!obj || typeof obj !== 'object') return obj;
@@ -57,8 +107,8 @@ const sanitizeBody = (obj) => {
 
   const sanitized = {};
   for (const [key, value] of Object.entries(obj)) {
-    if (SENSITIVE_KEYS.test(key)) {
-      sanitized[key] = '[PROTEGIDO]';
+    if (CLAVES_SENSIBLES.test(key) || CLAVES_PII.test(key)) {
+      sanitized[key] = VALOR_PROTEGIDO;
     } else if (typeof value === 'object' && value !== null) {
       sanitized[key] = sanitizeBody(value);
     } else {
@@ -69,19 +119,55 @@ const sanitizeBody = (obj) => {
 };
 
 /**
- * Detecta la ruta de revocación global de sesiones.
- *
- * Puente T2→T3: la acción `SESSION_REVOKE` se emite ya, pero el enum de
- * `auditoria.model.js` todavía no la admite (T3 lo migra junto con `usuario_id`
- * String y las acciones nuevas). Mientras tanto el registro falla en validación y
- * `AuditoriaService.create` lo absorbe sin romper la operación principal (§6 S3).
+ * Acción y contexto de una petición (S6).
  *
  * @param {import('express').Request} req
+ * @returns {{ accion: string, origin?: 'self'|'admin-reset' }}
  */
-const esRevocacionDeSesiones = (req) => {
-  const pathname = req.originalUrl.split('?')[0].replace(/\/+$/, '');
-  const normalizada = pathname.replace(/^\/api\/v1(?=\/)/, '/api');
-  return req.method === 'POST' && normalizada.endsWith('/revoke-sessions');
+const resolverAccion = (req) => {
+  const ruta = normalizarRuta(req);
+
+  // Cambio de contraseña del propio usuario autenticado
+  if (req.method === 'PUT' && ruta === '/api/profile/password') {
+    return { accion: 'PASSWORD_CHANGE', origin: 'self' };
+  }
+
+  // Reset administrativo (temporal o enlace): lo ejecuta un admin sobre otro usuario
+  if (req.method === 'POST' && RUTA_RESET_ADMIN.test(ruta)) {
+    return { accion: 'PASSWORD_CHANGE', origin: 'admin-reset' };
+  }
+
+  // Revocación global de sesiones por el endpoint administrativo
+  if (req.method === 'POST' && ruta.endsWith('/revoke-sessions')) {
+    return { accion: 'SESSION_REVOKE' };
+  }
+
+  if (ruta.startsWith('/api/auth')) {
+    if (req.method === 'POST' && ruta.endsWith('/login'))  return { accion: 'LOGIN' };
+    if (req.method === 'POST' && ruta.endsWith('/logout')) return { accion: 'LOGOUT' };
+  }
+
+  return { accion: METHOD_ACTION_MAP[req.method] };
+};
+
+/**
+ * Escribe el registro sin poder romper la operación principal (§6 S3).
+ *
+ * `AuditoriaService.create` ya absorbe sus errores, pero aquí se cubren además un
+ * servicio que lance de forma sincrónica o que devuelva una promesa rechazada.
+ *
+ * @param {{ create: (doc: object) => any }} auditoriaService
+ * @param {object} documento
+ */
+const registrarSinRomper = (auditoriaService, documento) => {
+  try {
+    const resultado = auditoriaService.create(documento);
+    if (resultado && typeof resultado.catch === 'function') {
+      resultado.catch(() => {});
+    }
+  } catch {
+    // La auditoría nunca rompe la operación principal
+  }
 };
 
 /**
@@ -112,7 +198,7 @@ const createAuditMiddleware = (auditoriaService) => {
     // ── Lógica de auditoría al finalizar la respuesta ────────────────────────
     res.on('finish', () => {
       const userId      = req.user?.id || req.auditUserId || null;
-      const isAuthRoute = req.originalUrl.includes('/api/auth');
+      const isAuthRoute = normalizarRuta(req).startsWith('/api/auth');
 
       // Detectar fallos de seguridad (intentos no autorizados)
       const isSecurityFailure = res.statusCode === 401 || res.statusCode === 403;
@@ -120,25 +206,24 @@ const createAuditMiddleware = (auditoriaService) => {
       // Registrar si: hay usuario, es ruta auth, o es un fallo de seguridad
       if (!userId && !isAuthRoute && !isSecurityFailure) return;
 
-      // ── Determinar acción específica para rutas de autenticación / seguridad ──
-      let finalAction = action;
-      if (isSecurityFailure && !userId) {
-        finalAction = 'ACCESO_DENEGADO';
-      } else if (isAuthRoute) {
-        if (req.originalUrl.includes('login')) {
-          finalAction = 'LOGIN';
-        } else if (req.originalUrl.includes('logout')) {
-          finalAction = 'LOGOUT';
-        }
-      } else if (esRevocacionDeSesiones(req)) {
-        // S2/S6: la revocación de sesiones tiene acción propia
-        finalAction = 'SESSION_REVOKE';
-      }
+      // ── Acción: un fallo de seguridad sin usuario autenticado manda ─────────
+      // (comportamiento previo conservado: un login fallido sin usuario resuelto
+      // se audita como ACCESO_DENEGADO en lugar de LOGIN).
+      const { accion: finalAction, origin } =
+        isSecurityFailure && !userId ? { accion: 'ACCESO_DENEGADO' } : resolverAccion(req);
 
       const body      = res.__auditBody;
       const isSuccess = res.statusCode >= 200 && res.statusCode < 300;
 
-      auditoriaService.create({
+      const detalles = { body: sanitizeBody(req.body) };
+      if (origin) detalles.origin = origin;
+      // En respuestas de error el errorHandler envía { success, message, code? }
+      // Lo capturamos para poder filtrar por tipo de error en el dashboard
+      if (!isSuccess && typeof body === 'object' && body !== null) {
+        detalles.error = { message: body?.message, code: body?.code };
+      }
+
+      registrarSinRomper(auditoriaService, {
         usuario_id: userId,
         accion:     finalAction,
         modulo:     extractModule(req.originalUrl),
@@ -149,16 +234,8 @@ const createAuditMiddleware = (auditoriaService) => {
         metodo:     req.method,
         ip:         req.ip || req.socket?.remoteAddress || null,
         userAgent:  req.headers['user-agent'] || null,
-        detalles: {
-          body:      sanitizeBody(req.body),
-          // En respuestas de error el errorHandler envía { success, message, code? }
-          // Lo capturamos para poder filtrar por tipo de error en el dashboard
-          error: !isSuccess && typeof body === 'object'
-            ? { message: body?.message, code: body?.code }
-            : undefined,
-        },
+        detalles,
       });
-      // fire-and-forget: el catch vive dentro de auditoriaService.create
     });
 
     next();

@@ -4,8 +4,9 @@
  * Funciones de mapeo que convierten documentos de la colección Auditoría
  * a objetos planos con contrato explícito.
  *
- * Maneja tanto el campo `usuario_id` sin poblar (ObjectId / string)
- * como poblado (sub-objeto con nombre, apellido, email, cedula).
+ * Maneja tanto el campo `usuario_id` sin poblar (String de 32 caracteres, o `null`)
+ * como poblado (sub-objeto con nombre, apellido, email, cedula). El `_id` del usuario
+ * poblado se normaliza a `id`: el contrato nunca expone `_id` (§3.3).
  */
 
 /**
@@ -15,7 +16,9 @@
  * @returns {object}
  */
 export function toAuditoriaDTO(log) {
-  // usuario_id puede venir sin poblar (solo ID) o con populate (objeto completo)
+  // usuario_id puede venir sin poblar (solo el id String de 32 caracteres) o con
+  // populate (objeto del usuario). El adapter de Better Auth y el de Mongoose no
+  // coinciden en la clave del id, así que se acepta `_id` o `id`.
   let usuario = null;
   if (log.usuario_id) {
     const u = log.usuario_id;
@@ -29,7 +32,7 @@ export function toAuditoriaDTO(log) {
         cedula:   u.cedula   ?? null,
       };
     } else {
-      // Solo ObjectId — exponemos el ID como string
+      // Sin populate: el id String se expone tal cual
       usuario = { id: String(u) };
     }
   }
