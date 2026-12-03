@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useProfile, useUpdateProfile, useUpdateProfilePhoto, useChangePassword } from '../../hooks/useProfileQueries';
 import { updateProfileSchema, changePasswordSchema } from '../../validations/profile';
-import { uploadImageToCloudinary } from '../../services/cloudinaryService';
+import { useProfileImageUpload } from '../../hooks/useProfileImageUpload';
 import { useAuthStore } from '../../stores/authStore';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
@@ -42,6 +42,7 @@ export default function ProfilePage() {
   const updateProfileMutation = useUpdateProfile();
   const updatePhotoMutation = useUpdateProfilePhoto();
   const changePasswordMutation = useChangePassword();
+  const subirImagenPerfil = useProfileImageUpload();
 
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [photoPreview, setPhotoPreview] = useState(null);
@@ -160,8 +161,8 @@ export default function ProfilePage() {
       setIsUploadingPhoto(true);
       const toastId = toast.loading('Procesando y cargando imagen...');
 
-      // Llamada al servicio preparado para Cloudinary (maqueta / producción)
-      const { url, isMock } = await uploadImageToCloudinary(file);
+      // Subida de la imagen a través del hook (página → hook → servicio)
+      const { url, isMock } = await subirImagenPerfil(file);
 
       // Guardar la nueva URL en el backend
       await updatePhotoMutation.mutateAsync(url);

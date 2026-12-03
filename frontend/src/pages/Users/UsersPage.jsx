@@ -7,10 +7,9 @@ import {
   useDeleteUser,
   useUpdateUser,
   useRevokeUserSessions,
-  useInvalidarTrasReset,
+  useResetUserPassword,
 } from '../../hooks/useUserQueries';
 import { useCapabilities } from '../../hooks/useAuthQueries';
-import { userService } from '../../services/userService';
 import Button from '../../components/ui/Button';
 import Icon from '../../components/ui/Icon';
 import Avatar from '../../components/ui/Avatar';
@@ -26,7 +25,7 @@ export default function UsersPage() {
   // por invitación. Con el flag apagado todo se comporta como antes (fail-closed).
   const { capabilities } = useCapabilities();
   const revokeSessionsMutation = useRevokeUserSessions();
-  const invalidarTrasReset = useInvalidarTrasReset();
+  const resetPasswordAdmin = useResetUserPassword();
 
   // La contraseña temporal solo vive mientras esta página está en pantalla: al salir
   // se descarta el modal para que no pueda volver a mostrarse al regresar.
@@ -124,8 +123,7 @@ export default function UsersPage() {
 
   const ejecutarResetPassword = async (user, modo) => {
     try {
-      const { data: envelope } = await userService.resetPassword(user.id, modo);
-      invalidarTrasReset(user.id);
+      const { data: envelope } = await resetPasswordAdmin(user.id, modo);
 
       if (modo === 'enlace') {
         closeModal();

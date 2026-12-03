@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import toast from 'react-hot-toast';
-import { authService } from '../../services/authService';
+import { useForgotPassword } from '../../hooks/useAuthQueries';
 import { forgotPasswordSchema } from '../../validations/auth.js';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
@@ -23,6 +23,7 @@ const MENSAJE_ENVIADO =
 
 export default function ForgotPasswordPage() {
   const [enviado, setEnviado] = useState(false);
+  const forgotPasswordMutation = useForgotPassword();
   const {
     register,
     handleSubmit,
@@ -34,7 +35,7 @@ export default function ForgotPasswordPage() {
 
   const onSubmit = async (datos) => {
     try {
-      await authService.forgotPassword(datos);
+      await forgotPasswordMutation.mutateAsync(datos);
       setEnviado(true);
       toast.success('Solicitud enviada.');
     } catch (error) {

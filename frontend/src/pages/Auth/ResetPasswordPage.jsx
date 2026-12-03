@@ -2,7 +2,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import toast from 'react-hot-toast';
-import { authService } from '../../services/authService';
+import { useResetPassword } from '../../hooks/useAuthQueries';
 import { resetPasswordSchema } from '../../validations/auth.js';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
@@ -19,6 +19,7 @@ export default function ResetPasswordPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') || '';
+  const resetPasswordMutation = useResetPassword();
 
   const {
     register,
@@ -31,7 +32,10 @@ export default function ResetPasswordPage() {
 
   const onSubmit = async (datos) => {
     try {
-      await authService.resetPassword({ token: datos.token, newPassword: datos.newPassword });
+      await resetPasswordMutation.mutateAsync({
+        token: datos.token,
+        newPassword: datos.newPassword,
+      });
       toast.success('Contraseña actualizada. Inicie sesión con su nueva contraseña.');
       navigate('/login', { replace: true });
     } catch (error) {

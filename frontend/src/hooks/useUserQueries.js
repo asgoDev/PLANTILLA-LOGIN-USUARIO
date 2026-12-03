@@ -84,3 +84,21 @@ export function useInvalidarTrasReset() {
     queryClient.invalidateQueries({ queryKey: ['auditoria'] });
   };
 }
+
+/**
+ * Reset administrativo de contraseña (§3.2, S5).
+ *
+ * Encadena el servicio y la invalidación para que la página no conozca `services/`.
+ * No se envuelve en `useMutation` a propósito (ver `useInvalidarTrasReset`): la
+ * contraseña temporal quedaría retenida en la caché de mutaciones. La función devuelve
+ * el envelope tal cual para que la página extraiga el secreto y lo entregue en el acto
+ * al modal de un solo uso.
+ */
+export function useResetUserPassword() {
+  const invalidarTrasReset = useInvalidarTrasReset();
+  return async (id, modo) => {
+    const respuesta = await userService.resetPassword(id, modo);
+    invalidarTrasReset(id);
+    return respuesta;
+  };
+}

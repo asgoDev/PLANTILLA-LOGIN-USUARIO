@@ -114,20 +114,6 @@ export default function TopBar({ onMenuToggle }) {
                   <Icon name="person" className="text-on-surface-variant" />
                   <span>Mi perfil</span>
                 </Link>
-
-                <Link
-                  to="/configuracion"
-                  role="menuitem"
-                  onClick={() => setOpen(false)}
-                  className="
-                    flex items-center gap-sm px-md py-sm
-                    text-on-surface text-label-lg
-                    hover:bg-surface-container transition-colors
-                  "
-                >
-                  <Icon name="settings" className="text-on-surface-variant" />
-                  <span>Configuración</span>
-                </Link>
               </nav>
 
               {/* Separador + botón cerrar sesión */}

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import { authService } from '../services/authService';
 
 /**
@@ -35,4 +35,30 @@ export function useCapabilities() {
     capabilities: consulta.data ?? CAPACIDADES_POR_DEFECTO,
     isLoading: consulta.isPending,
   };
+}
+
+/**
+ * Solicitud de enlace de recuperación: `POST /auth/forgot-password` (§3.2).
+ *
+ * Sin invalidación: quien la ejecuta no está autenticado y ninguna consulta de la
+ * caché depende de una solicitud de recuperación. La página decide qué hacer con el
+ * error (el 429 se muestra y el resto conserva la respuesta genérica).
+ */
+export function useForgotPassword() {
+  return useMutation({
+    mutationFn: (datos) => authService.forgotPassword(datos).then((res) => res.data),
+  });
+}
+
+/**
+ * Definición de la nueva contraseña desde el enlace de un solo uso:
+ * `POST /auth/reset-password` (§3.2).
+ *
+ * Sin invalidación por el mismo motivo: el flujo ocurre sin sesión y se cierra con la
+ * navegación a `/login`. El token no se guarda en ningún estado persistente.
+ */
+export function useResetPassword() {
+  return useMutation({
+    mutationFn: (datos) => authService.resetPassword(datos).then((res) => res.data),
+  });
 }
