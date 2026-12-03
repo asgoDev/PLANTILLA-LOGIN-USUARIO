@@ -74,15 +74,25 @@ export const validarPasswordSeed = (password) => {
  * @param {object} [env]
  * @returns {object}
  */
-export const datosAdminDesdeEntorno = (env = process.env) => ({
-    nombre: env.SEED_NOMBRE || 'Admin',
-    apellido: env.SEED_APELLIDO || 'Sistema',
-    cedula: env.SEED_CEDULA || 'V-12345678',
-    email: env.SEED_EMAIL || 'admin@plantilla.local',
-    fechaNacimiento: env.SEED_FECHA_NACIMIENTO || '1990-01-01',
-    role: 'admin',
-    estado: 'activo',
-});
+export const datosAdminDesdeEntorno = (env = process.env) => {
+    // La identidad de arranque no se inventa: un correo y una cédula por defecto
+    // serían públicos, y todo deploy que siembre sin SEED_* compartiría el mismo login.
+    if (!env.SEED_EMAIL || !env.SEED_CEDULA) {
+        throw new Error(
+            'SEED_EMAIL y SEED_CEDULA son obligatorias: no hay identidad de arranque por defecto.'
+        );
+    }
+
+    return {
+        nombre: env.SEED_NOMBRE || 'Admin',
+        apellido: env.SEED_APELLIDO || 'Sistema',
+        cedula: env.SEED_CEDULA,
+        email: env.SEED_EMAIL,
+        fechaNacimiento: env.SEED_FECHA_NACIMIENTO || '1990-01-01',
+        role: 'admin',
+        estado: 'activo',
+    };
+};
 
 /**
  * Crea el administrador de arranque si todavía no existe ninguno.

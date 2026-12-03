@@ -185,6 +185,25 @@ const registrarSinRomper = (auditoriaService, documento) => {
  * El cuerpo de la respuesta se recupera desde res.__auditBody, que
  * el parche de res.json almacena sin romper el flujo normal.
  */
+/** Patrones de PII que pueden viajar dentro de un texto libre (mensaje de error). */
+const PATRON_CORREO = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const PATRON_CEDULA = /\b[VE]-\d{6,9}\b/gi;
+
+/**
+ * Enmascara PII dentro de un texto libre.
+ *
+ * `sanitizeBody` trabaja por **nombre de clave**, así que no cubre un mensaje de
+ * error que arrastra un correo o una cédula en su valor. Este helper cierra ese
+ * canal: `detalles.error.message` se guarda enmascarado.
+ *
+ * @param {unknown} texto
+ * @returns {unknown} el mismo valor si no es texto; el texto enmascarado si lo es
+ */
+export const mascararTexto = (texto) => {
+  if (typeof texto !== 'string') return texto;
+  return texto.replace(PATRON_CORREO, '[PROTEGIDO]').replace(PATRON_CEDULA, '[PROTEGIDO]');
+};
+
 const createAuditMiddleware = (auditoriaService) => {
   return (req, res, next) => {
     const action = METHOD_ACTION_MAP[req.method];
@@ -225,7 +244,7 @@ const createAuditMiddleware = (auditoriaService) => {
       // En respuestas de error el errorHandler envía { success, message, code? }
       // Lo capturamos para poder filtrar por tipo de error en el dashboard
       if (!isSuccess && typeof body === 'object' && body !== null) {
-        detalles.error = { message: body?.message, code: body?.code };
+        detalles.error = { message: mascararTexto(body?.message), code: body?.code };
       }
 
       registrarSinRomper(auditoriaService, {
