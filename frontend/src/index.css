@@ -231,6 +231,24 @@
   --color-on-primary-fixed: 0 28 56;
   --color-on-primary-fixed-variant: 0 73 160;
 
+  --color-secondary-fixed: 212 227 255;
+  /* #d4e3ff */
+  --color-secondary-fixed-dim: 164 201 255;
+  /* #a4c9ff */
+  --color-on-secondary-fixed: 0 28 56;
+  /* #001c38 */
+  --color-on-secondary-fixed-variant: 0 73 160;
+  /* #0049a0 */
+
+  --color-tertiary-fixed: 242 218 255;
+  /* #f2daff */
+  --color-tertiary-fixed-dim: 219 190 242;
+  /* #dbbef2 */
+  --color-on-tertiary-fixed: 38 19 55;
+  /* #261337 */
+  --color-on-tertiary-fixed-variant: 78 55 96;
+  /* #4e3760 */
+
   --color-background: 248 250 255;
   --color-surface: 248 250 255;
   --color-surface-bright: 248 250 255;
@@ -289,6 +307,24 @@
   --color-on-primary-fixed: 63 0 22;
   --color-on-primary-fixed-variant: 138 18 58;
 
+  --color-secondary-fixed: 255 217 224;
+  /* #ffd9e0 */
+  --color-secondary-fixed-dim: 255 177 196;
+  /* #ffb1c4 */
+  --color-on-secondary-fixed: 61 6 26;
+  /* #3d061a */
+  --color-on-secondary-fixed-variant: 110 40 62;
+  /* #6e283e */
+
+  --color-tertiary-fixed: 255 220 193;
+  /* #ffdcc1 */
+  --color-tertiary-fixed-dim: 243 190 148;
+  /* #f3be94 */
+  --color-on-tertiary-fixed: 44 22 0;
+  /* #2c1600 */
+  --color-on-tertiary-fixed-variant: 96 63 35;
+  /* #603f23 */
+
   --color-background: 255 248 249;
   --color-surface: 255 248 249;
   --color-surface-bright: 255 248 249;
@@ -346,6 +382,24 @@
   --color-primary-fixed-dim: 172 198 235;
   --color-on-primary-fixed: 14 28 48;
   --color-on-primary-fixed-variant: 58 74 100;
+
+  --color-secondary-fixed: 219 227 243;
+  /* #dbe3f3 */
+  --color-secondary-fixed-dim: 185 195 215;
+  /* #b9c3d7 */
+  --color-on-secondary-fixed: 20 28 40;
+  /* #141c28 */
+  --color-on-secondary-fixed-variant: 60 70 85;
+  /* #3c4655 */
+
+  --color-tertiary-fixed: 252 215 245;
+  /* #fcd7f5 */
+  --color-tertiary-fixed-dim: 232 187 224;
+  /* #e8bbe0 */
+  --color-on-tertiary-fixed: 42 19 40;
+  /* #2a1328 */
+  --color-on-tertiary-fixed-variant: 88 60 84;
+  /* #583c54 */
 
   --color-background: 250 249 253;
   --color-surface: 250 249 253;
@@ -679,6 +733,14 @@
     0 0 15px rgba(0, 255, 65, .2);
 }
 
+/* ⚠️ DEUDA (no tocar sin acuerdo; queda fuera de la limpieza de temas):
+   las dos reglas siguientes son selectores estructurales frágiles. Dependen del
+   orden y del anidamiento real del DOM (un div sin clase cuyo primer hijo sea
+   `.rounded-xl`, o el hermano anterior a un <form>), así que cualquier cambio de
+   marcado en el dashboard o en el login las rompe en silencio y ninguna
+   herramienta de tipos lo detecta. Lo correcto es reemplazarlas por una clase
+   explícita en el componente, pero eso toca las páginas y va en otra unidad.
+   Además hardcodean #00FF41 en vez de usar los tokens del tema. */
 [data-theme="matrix"] main>div>div>div:first-child.rounded-xl {
   background: #000;
   border: 1px solid #00FF41;

@@ -22,20 +22,28 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           position="top-right"
           toastOptions={{
             duration: 4000,
+            // Los colores salen de los tokens del tema activo (index.css), no de
+            // hex fijos: así los toasts siguen al tema, incluidos los oscuros.
             style: {
-              background: '#eaedff',
-              color: '#00174a',
+              background: 'rgb(var(--color-surface-container))',
+              color: 'rgb(var(--color-on-surface))',
               fontFamily: 'Montserrat, sans-serif',
               fontSize: '14px',
               fontWeight: '500',
               borderRadius: '12px',
-              border: '1px solid #becabe30',
+              border: '1px solid rgb(var(--color-outline-variant) / 0.35)',
             },
             success: {
-              iconTheme: { primary: '#006a3b', secondary: '#ffffff' },
+              iconTheme: {
+                primary: 'rgb(var(--color-primary))',
+                secondary: 'rgb(var(--color-on-primary))',
+              },
             },
             error: {
-              iconTheme: { primary: '#ba1a1a', secondary: '#ffffff' },
+              iconTheme: {
+                primary: 'rgb(var(--color-error))',
+                secondary: 'rgb(var(--color-on-error))',
+              },
             },
           }}
         />

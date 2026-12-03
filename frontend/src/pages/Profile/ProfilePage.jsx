@@ -631,7 +631,7 @@ export default function ProfilePage() {
         <div className="bg-surface-container-lowest rounded-b-2xl border border-outline-variant/20 px-lg py-md flex flex-col sm:flex-row items-center justify-between gap-md">
           <p className="text-body-sm text-on-surface-variant text-center sm:text-left">
             {isDirty ? (
-              <span className="text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1">
+              <span className="text-tertiary font-medium flex items-center gap-1">
                 <Icon name="edit" size="16px" /> Tiene cambios sin guardar.
               </span>
             ) : (

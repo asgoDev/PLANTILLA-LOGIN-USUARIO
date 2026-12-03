@@ -70,52 +70,61 @@ export default function LoginPage() {
     <div className="min-h-screen flex">
       {/* ── Panel Izquierdo: Branding ── */}
       <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
-        {/* Gradient Background */}
-        <div className="absolute inset-0 bg-gradient-to-br from-primary via-primary-container to-primary animate-gradient" />
+        {/*
+          Fondo tematizado: primario sólido + el degradado original al 25 % de
+          opacidad. Sin ese límite, el texto sobre `primary-container` (que es
+          oscuro en dark/midnight/matrix) queda ilegible, porque en esos temas
+          `--color-on-primary` es oscuro. Todos los blancos fijos pasan a
+          `on-primary`, que es el token con el que cada tema empareja `primary`.
+        */}
+        <div className="absolute inset-0 bg-primary" />
+        <div className="absolute inset-0 bg-gradient-to-br from-primary via-primary-container to-primary opacity-25 animate-gradient" />
         {/* <div className="absolute inset-0 bg-[#006a3bff] bg-cover bg-[position:25%_center] bg-no-repeat blur-[1px]" /> */}
 
         {/* Pattern Overlay */}
         <div className="absolute inset-0 opacity-15">
-          <div className="absolute top-20 left-20 w-64 h-64 border-2 border-white/35 rounded-full" />
-          <div className="absolute bottom-32 right-16 w-48 h-48 border-2 border-white/25 rounded-full" />
-          <div className="absolute bottom-1/3 left-1/4 w-32 h-32 border-2 border-white/40 rounded-full animate-pulse-ring" />
+          <div className="absolute top-20 left-20 w-64 h-64 border-2 border-on-primary/35 rounded-full" />
+          <div className="absolute bottom-32 right-16 w-48 h-48 border-2 border-on-primary/25 rounded-full" />
+          <div className="absolute bottom-1/3 left-1/4 w-32 h-32 border-2 border-on-primary/40 rounded-full animate-pulse-ring" />
         </div>
 
         {/* Content */}
-        <div className="relative z-10 flex flex-col justify-center items-center w-full p-12 text-white">
+        <div className="relative z-10 flex flex-col justify-center items-center w-full p-12 text-on-primary">
           {/* Logo */}
-          <div className="w-36 h-36 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center mb-8 shadow-2xl border border-white/20">
-            <Icon name="shield" className="text-6xl text-white" />
+          <div className="w-36 h-36 rounded-2xl bg-on-primary/15 backdrop-blur-sm flex items-center justify-center mb-8 shadow-2xl border border-on-primary/20">
+            <Icon name="shield" className="text-6xl text-on-primary" />
           </div>
 
           <h1 className="text-display-lg font-display-lg text-center mb-4">
             {siteConfig.siteName}
           </h1>
-          <p className="text-body-lg text-center text-white/80 max-w-md leading-relaxed">
+          <p className="text-body-lg text-center text-on-primary max-w-md leading-relaxed">
             Sesión por cookie, usuarios y auditoría
           </p>
 
-          {/* Decorative cards */}
+          {/* Tarjetas decorativas: fondo `on-primary/10` y texto a plena
+              opacidad. Con /60 el texto de 12 px bajaba de 3:1 en los temas de
+              primario claro, así que la jerarquía queda en tamaño y peso. */}
           <div className="mt-12 grid grid-cols-2 gap-4 max-w-sm w-full">
-            <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/10">
+            <div className="bg-on-primary/10 backdrop-blur-sm rounded-xl p-4 border border-on-primary/10">
               <Icon name="shield" className="text-secondary-container mb-2" />
               <p className="text-sm font-semibold">Seguro</p>
-              <p className="text-xs text-white/60">Sesión por cookie</p>
+              <p className="text-xs text-on-primary">Sesión por cookie</p>
             </div>
-            <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/10">
+            <div className="bg-on-primary/10 backdrop-blur-sm rounded-xl p-4 border border-on-primary/10">
               <Icon name="speed" className="text-secondary-container mb-2" />
               <p className="text-sm font-semibold">Eficiente</p>
-              <p className="text-xs text-white/60">Gestión en tiempo real</p>
+              <p className="text-xs text-on-primary">Gestión en tiempo real</p>
             </div>
-            <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/10">
+            <div className="bg-on-primary/10 backdrop-blur-sm rounded-xl p-4 border border-on-primary/10">
               <Icon name="group" className="text-secondary-container mb-2" />
               <p className="text-sm font-semibold">Usuarios</p>
-              <p className="text-xs text-white/60">CRUD con roles</p>
+              <p className="text-xs text-on-primary">CRUD con roles</p>
             </div>
-            <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/10">
+            <div className="bg-on-primary/10 backdrop-blur-sm rounded-xl p-4 border border-on-primary/10">
               <Icon name="monitoring" className="text-secondary-container mb-2" />
               <p className="text-sm font-semibold">Auditoría</p>
-              <p className="text-xs text-white/60">Trazabilidad total</p>
+              <p className="text-xs text-on-primary">Trazabilidad total</p>
             </div>
           </div>
         </div>

@@ -16,6 +16,9 @@
   <link rel="icon" type="image/svg+xml" href="/vite.svg" />
 
   <!-- Theme-color (barra de navegación en móviles) -->
+  <!-- Duplicado a propósito con siteConfig.themeColorMeta (src/config/site.config.js):
+       el browser lo lee antes de ejecutar JS y no sigue al tema elegido.
+       Si cambia, actualizá ambos valores. -->
   <meta name="theme-color" content="#006a3b" />
 
   <!-- ─── Tipografía ─────────────────────────────────────────────── -->
@@ -36,15 +39,27 @@
   -->
   <script>
     (() => {
+      // Lista canónica de temas: SOLO los `id` de siteConfig.themes
+      // (src/config/site.config.js). Este script es bloqueante y no puede
+      // importar módulos, así que la lista se repite literal a propósito:
+      // si agregás o quitás un tema, actualizá ambos lugares.
+      const TEMAS = ['default', 'red', 'ocean', 'rose', 'slate', 'dark', 'midnight', 'matrix'];
+      const TEMA_POR_DEFECTO = 'default';
+
       try {
-        const stored = localStorage.getItem('ui-storage');
-        const theme = stored && JSON.parse(stored).state && JSON.parse(stored).state.theme
-          ? JSON.parse(stored).state.theme
-          : 'default';
-        document.documentElement.setAttribute('data-theme', theme);
+        const guardado = JSON.parse(localStorage.getItem('ui-storage') || 'null');
+        const tema = guardado && guardado.state ? guardado.state.theme : null;
+        // Un valor guardado desconocido (editado a mano, versión vieja) cae en
+        // el tema por defecto: sin esta validación data-theme apuntaría a un
+        // bloque inexistente y se vería la paleta roja de :root.
+        document.documentElement.setAttribute(
+          'data-theme',
+          TEMAS.includes(tema) ? tema : TEMA_POR_DEFECTO
+        );
       } catch (error) {
-        console.log("Error al aplicar el tema:", error);
-        document.documentElement.setAttribute('data-theme', 'default');
+        // localStorage bloqueado o JSON corrupto: nunca se rompe el arranque.
+        console.log('Error al aplicar el tema:', error);
+        document.documentElement.setAttribute('data-theme', TEMA_POR_DEFECTO);
       }
     })();
   </script>
