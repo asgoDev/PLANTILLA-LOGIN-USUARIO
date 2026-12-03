@@ -98,10 +98,6 @@ const createAuditMiddleware = (auditoriaService) => {
       const userId      = req.user?.id || req.auditUserId || null;
       const isAuthRoute = req.originalUrl.includes('/api/auth');
 
-      // Excluir la ruta de refresh para evitar el inflado masivo de la colección
-      const isRefreshRoute = req.originalUrl.includes('/api/auth/refresh');
-      if (isRefreshRoute) return;
-
       // Detectar fallos de seguridad (intentos no autorizados)
       const isSecurityFailure = res.statusCode === 401 || res.statusCode === 403;
 

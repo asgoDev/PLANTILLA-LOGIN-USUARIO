@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { pathToFileURL } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
@@ -30,7 +31,6 @@ const PORT = process.env.PORT || 5000;
 // ══════════════════════════════════════════════════
 
 app.use(helmet()); // Cabeceras de seguridad HTTP
-app.use(mongoSanitize()); // Prevenir inyecciones NoSQL
 
 app.use(cors({
     origin: process.env.FRONTEND_URL || 'http://localhost:5173',
@@ -41,6 +41,9 @@ app.use(cors({
 }));
 
 app.use(express.json({ limit: '1mb' }));
+// H-04 / R-35: el saneador debe correr DESPUÉS del parser JSON.
+// Montado antes, `req.body` todavía está vacío y las claves con operador sobreviven.
+app.use(mongoSanitize()); // Prevenir inyecciones NoSQL
 app.use(cookieParser());
 
 // Limitar tasa de peticiones en toda la API
@@ -76,18 +79,32 @@ const startServer = async () => {
     });
 };
 
-startServer();
-
-// ══════════════════════════════════════════════════
-//  GRACEFUL SHUTDOWN
-// ══════════════════════════════════════════════════
-
-const shutdown = async (signal) => {
-    console.log(`\n🛑 [${signal}] Cerrando servidor...`);
-    await disconnectRedis();
-    process.exit(0);
+/**
+ * `pnpm start` y `node --watch src/server.js` arrancan el servidor; al importar este
+ * módulo (tests con supertest) solo se obtiene la app, sin `listen` ni conexiones.
+ */
+const esEjecucionDirecta = () => {
+    const entrada = process.argv[1];
+    if (!entrada) return false;
+    return pathToFileURL(entrada).href === import.meta.url;
 };
 
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT',  () => shutdown('SIGINT'));
+if (esEjecucionDirecta()) {
+    startServer();
 
+    // ══════════════════════════════════════════════════
+    //  GRACEFUL SHUTDOWN
+    // ══════════════════════════════════════════════════
+
+    const shutdown = async (signal) => {
+        console.log(`\n🛑 [${signal}] Cerrando servidor...`);
+        await disconnectRedis();
+        process.exit(0);
+    };
+
+    process.on('SIGTERM', () => shutdown('SIGTERM'));
+    process.on('SIGINT',  () => shutdown('SIGINT'));
+}
+
+export { startServer };
+export default app;

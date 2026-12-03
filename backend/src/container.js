@@ -1,10 +1,9 @@
 // ── Repositorios (implementación Mongoose) ──
 import UserRepository from './modules/users/user.repository.js';
-import TokenBlacklistRepository from './modules/auth/auth.repository.js';
 import AuditoriaRepository from './modules/auditoria/auditoria.repository.js';
 
-// ── Infraestructura Redis ──
-import CacheService from './infrastructure/redis/cache.service.js';
+// ── Autenticación (Better Auth, sesión por cookie) ──
+import { getAuth } from './modules/auth/better-auth.js';
 
 // ── Providers ──
 import createDashboardProviders from './modules/dashboard/providers/index.js';
@@ -37,19 +36,18 @@ import createAuditMiddleware from './shared/middleware/audit.middleware.js';
 //  COMPOSICIÓN
 // ═══════════════════════════════════════════
 
-// 0. Cache (infraestructura transversal)
-const cacheService = new CacheService();
+// 0. Sin cache transversal: la compuerta de autorización no se cachea (§4) y Redis
+//    queda solo para el store de rate limiting y para GET /api/health.
 
 // 1. Repositorios
 const userRepository = new UserRepository();
-const tokenBlacklistRepository = new TokenBlacklistRepository({ cacheService });
 const auditoriaRepository = new AuditoriaRepository();
 
 // 2. Providers (estrategia por rol)
 const dashboardProviders = createDashboardProviders({ userRepository, auditoriaRepository });
 
-// 3. Services (reciben repos / providers + cache opcional)
-const authService = new AuthService({ userRepository, tokenBlacklistRepository, cacheService });
+// 3. Services
+const authService = new AuthService({ getAuth });
 const dashboardService = new DashboardService({ providersByRole: dashboardProviders });
 const auditoriaService = new AuditoriaService({ auditoriaRepository });
 const userService = new UserService({ userRepository, authService });
@@ -85,6 +83,5 @@ export {
   profileService,
   auditoriaService,
   dashboardService,
-  cacheService,
 };
 

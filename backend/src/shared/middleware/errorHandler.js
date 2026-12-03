@@ -1,12 +1,24 @@
 import AppError from '../errors/AppError.js';
+import { mapearErrorBetterAuth } from '../errors/betterAuthErrorMap.js';
 
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+
+/**
+ * Detecta un `APIError` de Better Auth sin acoplarse a la librería.
+ * Estructura observada: `{ name: 'APIError', statusCode, body: { code, message } }`.
+ */
+const esErrorBetterAuth = (err) =>
+    err?.name === 'APIError' &&
+    typeof err.statusCode === 'number' &&
+    err.body !== null &&
+    typeof err.body === 'object';
 
 /**
  * Manejador centralizado de errores.
  *
  * Orden de evaluación:
  *  1. AppError          — errores operacionales lanzados intencionalmente
+ *  1b. APIError de Better Auth — tabla de mapeo a códigos y mensajes propios
  *  2. ZodError          — fallo de validación (si llega aquí sin pasar por validate())
  *  3. Mongoose errors   — ValidationError, CastError, código 11000
  *  4. Fallback 500      — cualquier error no controlado; oculta detalles en producción
@@ -23,6 +35,18 @@ const errorHandler = (err, req, res, _next) => {
         };
         if (err.code) body.code = err.code;
         return res.status(err.statusCode).json(body);
+    }
+
+    // ── 1b. APIError de Better Auth ──────────────────────────────────────────
+    // Nunca se reenvía el mensaje de la librería (viene en inglés): se traduce con
+    // la tabla de mapeo y, si el código es desconocido, se responde un texto propio.
+    if (esErrorBetterAuth(err)) {
+        const mapeado = mapearErrorBetterAuth(err.body.code, err.statusCode);
+        return res.status(mapeado.status).json({
+            success: false,
+            message: mapeado.message,
+            code: mapeado.code,
+        });
     }
 
     // ── 2. ZodError ──────────────────────────────────────────────────────────

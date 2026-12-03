@@ -1,10 +1,41 @@
-import { setTokenCookies, clearTokenCookies } from '../../infrastructure/jwt/jwt.utils.js';
+import AppError from '../../shared/errors/AppError.js';
 import { successResponse } from '../../shared/dtos/response.dto.js';
+import { toSessionUserDTO } from '../../shared/dtos/user.dto.js';
+import { cabecerasDePeticion } from './better-auth.js';
 
 /**
- * El controlador ya no compara strings de error.
- * AuthService lanza AppError con statusCode — el errorHandler lo captura directamente.
- * El controlador solo gestiona el flujo feliz y propaga errores con next(error).
+ * Guarda de CSRF del wrapper (H-02 / R-33).
+ *
+ * `auth.api` **no** valida `Origin`: ese middleware vive en el handler nativo de
+ * Better Auth, que no se monta (decisión #11). Por tanto cada wrapper mutante
+ * valida el origen aquí, antes de llamar a la librería, de modo que una petición
+ * rechazada no llega a emitir `Set-Cookie`.
+ *
+ * Un POST sin `Origin` se acepta: lo cubre `SameSite=Lax`.
+ *
+ * @param {object} auth instancia de Better Auth
+ * @param {import('express').Request} req
+ */
+const validarOrigen = async (auth, req) => {
+    const origen = req.headers.origin;
+    if (!origen) return;
+
+    const contexto = await auth.$context;
+    if (!contexto.isTrustedOrigin(origen)) {
+        throw new AppError('Origen no permitido.', 403, 'INVALID_ORIGIN');
+    }
+};
+
+/** Reenvía cada `Set-Cookie` de Better Auth a la respuesta de Express. */
+const copiarSetCookie = (res, setCookies) => {
+    for (const linea of setCookies) res.append('set-cookie', linea);
+};
+
+/**
+ * Controlador de autenticación por cookie.
+ *
+ * Construye siempre el envelope del contrato: el cuerpo de Better Auth no se
+ * reenvía nunca, así que `token`/`accessToken` no llegan al cliente (H-05).
  */
 class AuthController {
     constructor({ authService }) {
@@ -16,44 +47,23 @@ class AuthController {
      */
     async login(req, res, next) {
         try {
-            const result = await this.authService.login(req.body);
+            await validarOrigen(this.authService.obtenerAuth(), req);
 
-            req.auditUserId = result.user.id;
-            setTokenCookies(res, result.accessToken, result.refreshToken);
+            const { setCookies, usuario, sessionExpiry } = await this.authService.login({
+                identifier: req.body?.identifier,
+                password: req.body?.password,
+                headers: cabecerasDePeticion(req),
+            });
+
+            req.auditUserId = usuario?.id;
+            copiarSetCookie(res, setCookies);
 
             res.json(successResponse(
-                {
-                    user: result.user,
-                    accessToken: result.accessToken,
-                    sessionExpiry: result.sessionExpiry,
-                },
+                { user: toSessionUserDTO(usuario ?? {}), sessionExpiry },
                 'Inicio de sesión exitoso'
             ));
         } catch (error) {
             if (error.userId) req.auditUserId = error.userId;
-            next(error); // AppError llega al errorHandler con su statusCode
-        }
-    }
-
-    /**
-     * POST /api/auth/refresh
-     */
-    async refresh(req, res, next) {
-        try {
-            const token = req.cookies?.refreshToken || req.body?.refreshToken;
-            const result = await this.authService.refresh(token);
-
-            setTokenCookies(res, result.accessToken, result.refreshToken);
-
-            res.json(successResponse(
-                {
-                    accessToken: result.accessToken,
-                    sessionExpiry: result.sessionExpiry,
-                },
-                'Token renovado exitosamente'
-            ));
-        } catch (error) {
-            clearTokenCookies(res);
             next(error);
         }
     }
@@ -63,24 +73,29 @@ class AuthController {
      */
     async logout(req, res, next) {
         try {
-            const token = req.cookies?.refreshToken || req.body?.refreshToken;
-            if (token) await this.authService.invalidateRefreshToken(token);
-        } catch (error) {
-            // No bloquear el logout si falla la invalidación; loguear y continuar
-            console.error('Error al invalidar refresh token:', error);
-        } finally {
-            clearTokenCookies(res);
+            await validarOrigen(this.authService.obtenerAuth(), req);
+
+            const { setCookies } = await this.authService.logout({
+                headers: cabecerasDePeticion(req),
+            });
+
+            copiarSetCookie(res, setCookies);
+
             res.json(successResponse(null, 'Sesión cerrada exitosamente'));
+        } catch (error) {
+            next(error);
         }
     }
 
     /**
      * GET /api/auth/me
+     *
+     * El DTO se arma en el middleware con la lectura fresca del usuario que hace
+     * la compuerta: no se consulta dos veces por request (S4).
      */
     async getMe(req, res, next) {
         try {
-            const user = await this.authService.getMe(req.user.id);
-            res.json(successResponse(user));
+            res.json(successResponse(req.sessionUser));
         } catch (error) {
             next(error);
         }
