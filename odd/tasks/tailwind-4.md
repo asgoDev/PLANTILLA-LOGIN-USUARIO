@@ -77,6 +77,70 @@ Secuencia: T1 y T2 pueden ir juntas en una rama (T2 depende de que T1 no toque l
 - Paridad de tokens por tema: un script de una corrida que compare el conjunto de claves `--color-*` de los ocho bloques; hoy dan 47/47/47/47/47/47/47.
 - Checklist manual por tema, en cada fase. Es la única prueba real de que no cambió la identidad visual.
 
+## Detalle de ejecución — T1 (Fase 0: preparación)
+
+Objetivo: dejar el árbol sin deuda que estorbe a v4, **sin cambiar nada visual**. Rama nueva desde `main` (o desde `fix/temas-y-limpieza` ya mergeada). No toca la versión de Tailwind.
+
+### T1.1 — Borrar las 12 clases muertas
+
+No existen en `tailwind.config.js`, así que hoy no renderizan nada. Al quitarlas, el resultado visual debe ser idéntico:
+
+| Archivo | Líneas | Clases |
+|---|---|---|
+| `frontend/src/pages/Users/UserDetailModal.jsx` | 51 | `text-title-*` |
+| `frontend/src/pages/Profile/ProfilePage.jsx` | 374, 712, 806 | `text-title-*` / `text-label-xs` / `font-title-lg` |
+| `frontend/src/pages/Dashboard/DashboardUnavailable.jsx` | 17 | `text-title-*` |
+| `frontend/src/pages/Profile/ProfilePage.jsx` | 711, 781, 783 | `animate-fade-in` / `animate-scale-in` |
+
+Antes de borrar, confirmá con grep que no hay ninguna definición de esos nombres en `index.css` ni en la config. Si alguna sí existe, la tarea es distinta: **no la borres**, reportalo.
+
+### T1.2 — Fijar color a los cuatro bordes
+
+Hoy dependen del default de Tailwind (`gray-200`); en v4 el default pasa a `currentColor` y se verían distintos.
+
+- `frontend/src/components/ui/Input.jsx:40`
+- `frontend/src/pages/Users/UserFormPage.jsx:315, 389, 448`
+
+Usá el token de borde que ya empleen los inputs vecinos (la paleta es Material 3, así que `border-outline-variant` o `border-outline` deberían existir en los ocho bloques; verificalo antes de elegir).
+
+### T1.3 — `flex-shrink-0` → `shrink-0`
+
+Válido en v3 y en v4. Seis usos:
+
+`AuditoriaPage.jsx:432` · `AuditoriaDetailModal.jsx:137` · `ResetPasswordModal.jsx:83` · `TemporaryPasswordModal.jsx:64` · `UserDetailModal.jsx:84` · `UserFormPage.jsx:283`
+
+Ya hay cuatro `shrink-0` en el código (p. ej. `ProfilePage.jsx:739`): la convención existe.
+
+### T1.4 — Reemplazar los dos selectores frágiles de matrix
+
+En `frontend/src/index.css`:
+
+- `:682` — `[data-theme="matrix"] main>div>div>div:first-child.rounded-xl`
+- `:688` — `[data-theme="matrix"] main div:has(~form)`
+
+Procedimiento: identificar qué elemento real apuntan (una tarjeta del dashboard y el contenedor de un formulario), agregarle una clase semántica en el componente (`card-matrix`, `form-matrix` o similar) y reescribir la regla con esa clase. No cambia el resultado visual, pero deja de depender de la estructura del DOM.
+
+### Verificación de T1
+
+1. `pnpm build` en `frontend/` → debe pasar.
+2. Recorrer los **ocho temas** y confirmar que no cambió nada: login, dashboard, usuarios (lista + formulario), auditoría, perfil y un modal.
+3. Greps de cierre: sin `flex-shrink-0`, sin `text-title-`, sin `animate-fade-in`, y `index.css` sin `:has(~form)` ni `div>div>div:first-child`.
+4. Commit único: `refactor(frontend): preparar estilos para Tailwind 4`.
+
+### Qué NO entra en T1
+
+- `withOpacity()` y los 47 colores (es T2).
+- La versión de Tailwind (es T3).
+- `space-y-*` y `divide-y`: se revisan en T4, que es donde el cambio de selector se puede ver.
+
+---
+
+## Cómo retomar en una sesión nueva
+
+1. Mergear `fix/temas-y-limpieza` a `main` y crear la rama de T1 desde ahí.
+2. Pedirle al agente: *«Leé `odd/tasks/tailwind-4.md` y la memoria del proyecto; ejecutá T1»*. El documento tiene las cuatro fases, la superficie medida y esta lista de archivos.
+3. Contexto que **no** está en este documento y conviene leer de memoria: reglas operativas (cero secretos, no desactivar seguridad, commits solo propuestos), ruteo de base por entorno, despliegue en Render/Vercel y su calibración de `TRUST_PROXY`.
+
 ## Log
 
 **L1 (solicitud original, verbatim):**
