@@ -160,13 +160,23 @@ class UserService {
       throw new AppError("Usuario no encontrado.", 404, "USER_NOT_FOUND");
 
     if (modo === "enlace") {
-      if (!this.emailService.enabled) throw emailNoConfigurado();
+      // `recuperacionHabilitada` exige bandera Y transporte real: con el transporte
+      // nulo, `enabled` es true pero nada se envía, y responder 200 sería una mentira.
+      if (!this.emailService.recuperacionHabilitada) throw emailNoConfigurado();
 
-      await this.emailService.sendPasswordReset({
+      const envio = await this.emailService.sendPasswordReset({
         to: user.email,
         nombre: nombreCompleto(user.nombre, user.apellido),
         actorId,
       });
+
+      // Igual que el alta por invitación: un envío que no salió es un fallo, no un éxito.
+      if (envio?.enviado !== true)
+        throw new AppError(
+          "No se pudo enviar el enlace de restablecimiento.",
+          502,
+          "EMAIL_SEND_FAILED"
+        );
 
       return {};
     }
