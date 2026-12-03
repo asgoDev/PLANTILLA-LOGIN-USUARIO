@@ -55,6 +55,9 @@ export default function ConfirmActionModal({
     try {
       await onConfirm();
     } catch {
+      // Contrato: `onConfirm` DEBE notificar su propio error (toast de la acción dueña).
+      // Si un llamador futuro no lo hace, el fallo queda invisible: el modal solo
+      // mantiene el estado de espera y permite reintentar.
       // La acción ya notificó el error: el modal sigue abierto para reintentar.
     } finally {
       setIsPending(false);

@@ -8,11 +8,16 @@
  *  - conservar el fire-and-forget: un fallo de escritura de auditoría NUNCA rompe la
  *    operación principal (§6 S3).
  *
+ * La IP auditada es la que calcula Express con `trust proxy` (`ipDelCliente`), nunca
+ * una cabecera de reenvío leída aquí: `X-Forwarded-For` lo controla el cliente.
+ *
  * La revocación que provoca un login nuevo no ocurre en una petición normal: la
  * ejecuta el hook `session.create.before` de `better-auth.js`, que notifica a su
  * observador (registrado en `container.js`) y ese observador escribe el registro
  * `SESSION_REVOKE`. Aquí solo se cubren las rutas HTTP.
  */
+
+import { ipDelCliente } from '../network/ip.js';
 
 /**
  * Mapa de método HTTP → acción de auditoría
@@ -232,7 +237,8 @@ const createAuditMiddleware = (auditoriaService) => {
         recurso_id: extractResourceId(req, body) ?? null,
         url:        req.originalUrl,
         metodo:     req.method,
-        ip:         req.ip || req.socket?.remoteAddress || null,
+        // Solo la IP de confianza: `req.socket.remoteAddress` es el proxy, no el cliente
+        ip:         ipDelCliente(req),
         userAgent:  req.headers['user-agent'] || null,
         detalles,
       });

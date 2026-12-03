@@ -10,6 +10,7 @@ import { connectRedis, disconnectRedis } from './infrastructure/redis/redis.clie
 import helmet from 'helmet';
 import mongoSanitize from 'express-mongo-sanitize';
 import { apiLimiter } from './shared/middleware/security.middleware.js';
+import { middlewareIpCliente, resolverSaltosProxy } from './shared/network/ip.js';
 import { auditMiddleware } from './container.js';
 import errorHandler from './shared/middleware/errorHandler.js';
 import AppError from './shared/errors/AppError.js';
@@ -20,8 +21,15 @@ import createApiRouter from './routes/index.js';
 
 // ── Configuración ──
 const app = express();
+
+// R-33 / T6: la IP de auditoría, de `session.ipAddress` y de los limitadores sale de
+// `req.ip`, que Express calcula saltando los proxies que se declaren aquí. `TRUST_PROXY`
+// es el número de saltos confiables (entero, por defecto 1; acepta `false`/`0`).
+// Detrás de Vercel → Render hay DOS proxies: el deploy usa `TRUST_PROXY=2`.
+// Confiar en toda la cadena (`true`) permitiría al cliente elegir su IP con
+// `X-Forwarded-For`, así que se rechaza.
 if (process.env.NODE_ENV === 'production') {
-    app.set('trust proxy', 1); // Confiar en el reverse proxy en producción para express-rate-limit
+    app.set('trust proxy', resolverSaltosProxy(process.env.TRUST_PROXY));
 }
 
 const PORT = process.env.PORT || 5000;
@@ -45,6 +53,10 @@ app.use(express.json({ limit: '1mb' }));
 // Montado antes, `req.body` todavía está vacío y las claves con operador sobreviven.
 app.use(mongoSanitize()); // Prevenir inyecciones NoSQL
 app.use(cookieParser());
+
+// Publica la IP de confianza en `x-cliente-ip`, sobrescribiendo lo que envíe el
+// cliente. Better Auth lee SOLO esa cabecera (`advanced.ipAddress.ipAddressHeaders`).
+app.use(middlewareIpCliente);
 
 // Limitar tasa de peticiones en toda la API
 app.use('/api', apiLimiter);
