@@ -6,6 +6,41 @@ import { PROPOSITOS, resolverDestino, verificarConexion } from './destino-bd.js'
 const ESPERA_REINTENTO_MS = 5000;
 
 /**
+ * Identificador técnico admitido en el log (nombre o código de error). Solo letras,
+ * dígitos, `_`, `.` y `-`: no admite espacios, `:`, `/` ni `@`, así que no puede
+ * arrastrar una URI, un host, un puerto ni credenciales.
+ */
+const IDENTIFICADOR_SEGURO = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
+
+/** Devuelve el valor si es un identificador técnico seguro; en cualquier otro caso `null`. */
+const identificadorSeguro = (valor) => {
+  if (typeof valor === 'number' && Number.isFinite(valor)) valor = String(valor);
+  return typeof valor === 'string' && IDENTIFICADOR_SEGURO.test(valor) ? valor : null;
+};
+
+/**
+ * Redacta un error de conexión para registrarlo sin filtrar datos de conexión.
+ *
+ * El driver incluye el host y el puerto en `message` y `stack`, y las credenciales en
+ * la URI: nada de eso se imprime. Se conserva la señal de diagnóstico (`name` y `code`,
+ * con el `code` del `reason` del driver como respaldo) y se devuelve una sola línea.
+ *
+ * @param {unknown} error error de `mongoose.connect` o de cualquier capa del driver
+ * @returns {string} descripción redactada, sin URI, host, puerto ni credenciales
+ */
+export const redactarErrorDeConexion = (error) => {
+  const nombre =
+    identificadorSeguro(error?.name) ?? identificadorSeguro(error?.constructor?.name) ?? 'Error desconocido';
+
+  const codigo =
+    identificadorSeguro(error?.code) ??
+    identificadorSeguro(error?.reason?.code) ??
+    identificadorSeguro(error?.cause?.code);
+
+  return codigo ? `${nombre} (código: ${codigo})` : nombre;
+};
+
+/**
  * Conecta reintentando mientras la base no esté disponible (arranque en frío). El
  * destino se resuelve una sola vez en `connectDB`.
  *
@@ -17,7 +52,8 @@ const conectarConReintentos = async (uri) => {
     try {
       return await mongoose.connect(uri);
     } catch (error) {
-      console.error(`❌ Error de conexión a MongoDB: ${error.error || error.message}`);
+      // Nunca el error crudo: el driver incluye host, puerto y URI en el mensaje.
+      console.error(`❌ Error de conexión a MongoDB: ${redactarErrorDeConexion(error)}`);
       console.log('🔄 Reintentando conectar en 5 segundos...');
       await new Promise((resolve) => setTimeout(resolve, ESPERA_REINTENTO_MS));
     }

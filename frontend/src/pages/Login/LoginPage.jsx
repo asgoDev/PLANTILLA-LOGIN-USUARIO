@@ -9,6 +9,29 @@ import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import Icon from '../../components/ui/Icon';
 
+/**
+ * Mensajes del contrato (§3.1) → texto en español para el usuario.
+ * Nunca se muestra el texto crudo del servidor ni las cadenas en inglés de la librería.
+ */
+const MENSAJES_POR_CODIGO = {
+  INVALID_CREDENTIALS: 'Cédula/correo o contraseña incorrectos.',
+  ACCOUNT_DISABLED: 'Su cuenta está desactivada. Contacte al administrador.',
+  RATE_LIMITED: 'Demasiados intentos de inicio de sesión. Intente de nuevo en 15 minutos.',
+  VALIDATION_ERROR: 'Revise los datos ingresados e intente de nuevo.',
+  INVALID_ORIGIN: 'No se pudo validar el origen de la petición. Recargue la página e intente de nuevo.',
+  AUTH_ERROR: 'No se pudo iniciar sesión. Intente de nuevo.',
+  AUTH_INTERNAL_ERROR: 'Error del servidor. Intente de nuevo más tarde.',
+};
+
+const MENSAJE_GENERICO = 'No se pudo iniciar sesión. Intente de nuevo.';
+const MENSAJE_SIN_CONEXION = 'No se pudo conectar con el servidor. Verifique su conexión.';
+
+/** Traduce el error de la petición a un mensaje propio a partir del código del contrato. */
+const mensajeDeError = (error) => {
+  if (!error?.response) return MENSAJE_SIN_CONEXION;
+  return MENSAJES_POR_CODIGO[error.response.data?.code] ?? MENSAJE_GENERICO;
+};
+
 export default function LoginPage() {
   const navigate = useNavigate();
   const { login, isLoading } = useAuthStore();
@@ -34,9 +57,7 @@ export default function LoginPage() {
       toast.success('¡Bienvenido al sistema!');
       navigate(session.user.debeCambiarPassword ? '/cambiar-password' : '/', { replace: true });
     } catch (error) {
-      const message =
-        error.response?.data?.message || 'Error al iniciar sesión';
-      toast.error(message);
+      toast.error(mensajeDeError(error));
     }
   };
 
@@ -66,7 +87,7 @@ export default function LoginPage() {
             {siteConfig.siteName}
           </h1>
           <p className="text-body-lg text-center text-white/80 max-w-md leading-relaxed">
-            Autenticación JWT, usuarios y auditoría
+            Sesión por cookie, usuarios y auditoría
           </p>
 
           {/* Decorative cards */}
@@ -74,7 +95,7 @@ export default function LoginPage() {
             <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/10">
               <Icon name="shield" className="text-secondary-container mb-2" />
               <p className="text-sm font-semibold">Seguro</p>
-              <p className="text-xs text-white/60">Autenticación JWT</p>
+              <p className="text-xs text-white/60">Sesión por cookie</p>
             </div>
             <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/10">
               <Icon name="speed" className="text-secondary-container mb-2" />
