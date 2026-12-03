@@ -1,13 +1,17 @@
 /**
- * auth.js — utilidades compartidas por la suite de autenticación.
+ * auth.js — utilidades compartidas por la suite de autenticación y de usuarios.
  *
  * Reglas:
- *  - Los usuarios se crean con `auth.api.createUser` (alta administrativa), que es
- *    el único punto de creación disponible mientras `provisionUser` sea de T2.
+ *  - Las **fixtures** de prueba se crean con `auth.api.createUser` para poder fijar
+ *    `role`, `estado` y `debeCambiarPassword`, que el alta de producto fuerza
+ *    (`provisionUser`, S5). El camino de producto se prueba por HTTP.
  *  - Nunca se imprime el valor de una cookie ni de un token: solo sus atributos.
  */
 
+import request from 'supertest';
+
 import { getAuth, SESSION_EXPIRES_IN } from '../../src/modules/auth/better-auth.js';
+import app from '../../src/server.js';
 
 /** Contraseña de prueba que cumple la política del dominio. */
 export const PASSWORD_VALIDA = 'Password123';
@@ -83,6 +87,60 @@ export const cabeceraCookie = (lineas) => lineas.map((linea) => linea.split(';')
 
 /** Duración esperada de la sesión, en segundos. */
 export const MAX_AGE_ESPERADO = String(SESSION_EXPIRES_IN);
+
+/**
+ * Inicia sesión por HTTP y devuelve la respuesta y la cabecera `Cookie` reenviable.
+ *
+ * @param {string} identifier email o cédula
+ * @param {string} [password]
+ * @returns {Promise<{ respuesta: import('supertest').Response, cookie: string }>}
+ */
+export const iniciarSesion = async (identifier, password = PASSWORD_VALIDA) => {
+    const respuesta = await request(app).post('/api/auth/login').send({ identifier, password });
+    return { respuesta, cookie: cabeceraCookie(setCookiesDe(respuesta)) };
+};
+
+/**
+ * Crea una sesión SIN pasar por HTTP (no consume `authLimiter`).
+ *
+ * Uso exclusivo: fixtures de prueba que necesitan una cookie válida pero cuyo
+ * objeto no es el login. `authLimiter` permite 10 inicios de sesión por IP y
+ * archivo, así que los fixtures no deben gastar ese presupuesto.
+ *
+ * @param {string} identifier email del usuario, ya creado
+ * @param {string} [password]
+ * @returns {Promise<{ cookie: string, usuario: object }>}
+ */
+export const sesionDirecta = async (identifier, password = PASSWORD_VALIDA) => {
+    const respuesta = await getAuth().api.signInEmail({
+        body: { email: identifier, password },
+        asResponse: true,
+    });
+
+    if (!respuesta.ok) {
+        throw new Error(`No se pudo crear la sesión de prueba: ${respuesta.status}`);
+    }
+
+    const cuerpo = await respuesta.json();
+    const cookies = typeof respuesta.headers?.getSetCookie === 'function'
+        ? respuesta.headers.getSetCookie()
+        : [respuesta.headers.get('set-cookie')].filter(Boolean);
+
+    return { cookie: cabeceraCookie(cookies), usuario: cuerpo?.user ?? null };
+};
+
+/**
+ * Crea un administrador de prueba y devuelve su cookie de sesión.
+ *
+ * La sesión se crea sin HTTP (`sesionDirecta`), así que NO consume `authLimiter`:
+ * el login del administrador no es el objeto de estas pruebas y el presupuesto de
+ * 10 inicios de sesión por archivo queda para lo que sí se prueba.
+ */
+export const entrarComoAdmin = async ({ email, cedula }) => {
+    await crearUsuario({ email, cedula, role: 'admin' });
+    const { cookie } = await sesionDirecta(email);
+    return cookie;
+};
 
 /** Atributos de cookie exigidos por S1. */
 export const atributosEsperados = (linea) => {

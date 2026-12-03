@@ -1,8 +1,8 @@
 /**
  * login.test.js — contrato de `POST /api/auth/login` (S1, S2, S3).
  *
- * Presupuesto de rate limiting: `authLimiter` permite 10 intentos cada 15 minutos
- * por IP en memoria, así que este archivo hace como máximo 10 peticiones a /login.
+ * Presupuesto de rate limiting: 9 peticiones a /login de las 10 que permite
+ * `authLimiter` por IP cada 15 minutos; nunca se llega al límite.
  */
 
 import { after, before, beforeEach, describe, it } from 'node:test';

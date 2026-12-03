@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { erroresDePoliticaPassword } from "../../shared/security/password.policy.js";
 
 const CEDULA_REGEX = /^[VvEe]-\d{6,9}$/;
 const TELEFONO_REGEX = /^(0(4(12|14|16|24|26)|2\d{2}))-\d{7}$/;
@@ -42,12 +43,19 @@ const email = z
   .toLowerCase()
   .email("Correo electrónico inválido");
 
+/**
+ * Política de contraseñas del dominio (§2.3 #25).
+ *
+ * Usa la misma fuente de verdad que `validatePasswordPolicy` (H-07): el mensaje del
+ * 400 y el que aplica el servicio antes de `setUserPassword` son idénticos.
+ */
 export const userPasswordSchema = z
   .string({ required_error: "La contraseña es requerida" })
-  .min(8, "La contraseña debe tener al menos 8 caracteres")
-  .regex(/[a-z]/, "La contraseña debe contener al menos una letra minúscula")
-  .regex(/[A-Z]/, "La contraseña debe contener al menos una letra mayúscula")
-  .regex(/[0-9]/, "La contraseña debe contener al menos un número");
+  .superRefine((valor, ctx) => {
+    for (const mensaje of erroresDePoliticaPassword(valor)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: mensaje });
+    }
+  });
 
 const role = z.enum(["admin", "usuario"], {
   errorMap: () => ({ message: "El rol debe ser admin o usuario" }),
@@ -71,29 +79,77 @@ const direccion = z
   .nullable()
   .optional();
 
+/** Modos de alta del contrato (§3.2): contraseña o invitación. */
+export const modoAltaSchema = z.enum(["password", "invitacion"], {
+  errorMap: () => ({ message: "El modo de alta debe ser 'password' o 'invitacion'" }),
+});
+
 // ── Schemas exportados ────────────────────────────────────────────────────────
 
 /**
  * Creación: todos los campos obligatorios requeridos.
- * El role es opcional — por defecto el modelo asigna 'usuario'.
+ *
+ * `modoAlta` decide el camino (S5): en `password` la contraseña es obligatoria y
+ * pasa la política; en `invitacion` el cuerpo no puede traer contraseña.
  */
-export const createUserSchema = z.object({
-  nombre,
-  apellido,
-  cedula,
-  fechaNacimiento,
-  email,
-  password: userPasswordSchema,
-  role: role.optional(),
-  telefono,
-  direccion,
-  estado: estado.optional(),
-});
+export const createUserSchema = z
+  .object({
+    nombre,
+    apellido,
+    cedula,
+    fechaNacimiento,
+    email,
+    password: userPasswordSchema.optional(),
+    modoAlta: modoAltaSchema.default("password"),
+    role: role.optional(),
+    telefono,
+    direccion,
+    estado: estado.optional(),
+  })
+  .superRefine((datos, ctx) => {
+    if (datos.modoAlta === "password" && !datos.password) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["password"],
+        message: "La contraseña es requerida",
+      });
+    }
+
+    if (datos.modoAlta === "invitacion" && datos.password) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["password"],
+        message: "El modo invitación no acepta contraseña",
+      });
+    }
+  });
+
+/** Campos de actualización permitidos (sin `cedula` y sin `password`). */
+const CAMPOS_ACTUALIZABLES = [
+  "nombre",
+  "apellido",
+  "fechaNacimiento",
+  "email",
+  "role",
+  "telefono",
+  "direccion",
+  "estado",
+];
+
+/** Mensajes específicos para los campos que el contrato prohíbe en la actualización. */
+const CAMPOS_PROHIBIDOS = {
+  cedula: "La cédula no se puede modificar una vez creado el usuario",
+  password: "La contraseña no se actualiza por esta ruta",
+  modoAlta: "El modo de alta solo aplica a la creación del usuario",
+};
 
 /**
- * Actualización: todos los campos opcionales.
- * No se permite cambiar la cédula una vez creado el usuario.
- * El password pasa por el pre-save hook de Mongoose si se envía.
+ * Actualización: todos los campos permitidos son opcionales.
+ *
+ * Rechaza con 400 cualquier campo fuera de la whitelist; en particular `cedula` y
+ * `password` (§3.2), que el modelo ya no administra. Es imprescindible porque el
+ * modelo es `strict: false` sobre la colección de Better Auth: nada que no esté en
+ * esta lista puede llegar a la base.
  */
 export const updateUserSchema = z
   .object({
@@ -101,15 +157,45 @@ export const updateUserSchema = z
     apellido: apellido.optional(),
     fechaNacimiento: fechaNacimiento.optional(),
     email: email.optional(),
-    password: userPasswordSchema.optional(),
     role: role.optional(),
     telefono,
     direccion,
     estado: estado.optional(),
   })
-  .refine((data) => Object.keys(data).length > 0, {
-    message: "Debe enviar al menos un campo para actualizar",
+  .passthrough()
+  .superRefine((datos, ctx) => {
+    for (const campo of Object.keys(datos)) {
+      if (CAMPOS_ACTUALIZABLES.includes(campo)) continue;
+
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [campo],
+        message: CAMPOS_PROHIBIDOS[campo] ?? `El campo '${campo}' no se puede actualizar por esta ruta`,
+      });
+    }
+
+    if (!CAMPOS_ACTUALIZABLES.some((campo) => datos[campo] !== undefined)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [],
+        message: "Debe enviar al menos un campo para actualizar",
+      });
+    }
   });
+
+/**
+ * Reset administrativo de contraseña (§3.2, S5).
+ *
+ * `temporal` (por defecto) genera una contraseña de un solo uso; `enlace` envía un
+ * enlace de un solo uso y exige la costura de correo activa.
+ */
+export const resetPasswordSchema = z.object({
+  modo: z
+    .enum(["temporal", "enlace"], {
+      errorMap: () => ({ message: "El modo debe ser 'temporal' o 'enlace'" }),
+    })
+    .default("temporal"),
+});
 
 /**
  * Query validada para el listado administrativo de usuarios.

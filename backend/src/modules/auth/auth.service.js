@@ -1,5 +1,6 @@
 import AppError from '../../shared/errors/AppError.js';
 import { mapearErrorBetterAuth } from '../../shared/errors/betterAuthErrorMap.js';
+import { validatePasswordPolicy } from '../../shared/security/password.policy.js';
 import { buscarUsuario, getAuth, SESSION_EXPIRES_IN } from './better-auth.js';
 
 /** Cédula con prefijo: V-1234567 / E-1234567 (se normaliza a mayúsculas). */
@@ -174,14 +175,125 @@ class AuthService {
     }
 
     /**
-     * Compatibilidad T1.
+     * Revoca TODAS las sesiones de un usuario (S4, S5, S6).
      *
-     * La compuerta de autorización ya no se cachea (§4), así que no existe ninguna
-     * entrada `user:session:*` que invalidar. El método se conserva como no-op
-     * porque `profile.service.js` y `user.service.js` lo invocan y su migración
-     * corresponde a T2; se elimina junto con esas llamadas.
+     * Es la única implementación de la revocación global de administración: la usan
+     * el reset de contraseña, el cambio de `role`/`estado`, la baja lógica y
+     * `POST /users/:id/revoke-sessions`.
+     *
+     * H-06: `revokeUserSessions` es una llamada de administración, así que reenvía
+     * las cabeceras (cookies) del admin que la ejecuta.
+     *
+     * Errores: un 401/403 de la librería es un problema de autenticación del que
+     * ejecuta la operación y se mapea a su propio código; `SESSION_REVOKE_FAILED`
+     * queda reservado para fallos internos (5xx, excepción de transporte).
+     *
+     * @param {{ userId: string, headers?: Headers }} datos
+     * @returns {Promise<true>}
      */
-    async invalidateUserSessionCache() {}
+    async revocarSesionesDeUsuario({ userId, headers }) {
+        let respuesta;
+
+        try {
+            respuesta = await this.obtenerAuth().api.revokeUserSessions({
+                body: { userId },
+                headers,
+                asResponse: true,
+            });
+        } catch {
+            // Excepción de red o de la librería: fallo interno de verdad
+            throw new AppError(
+                'No se pudieron revocar las sesiones del usuario.',
+                500,
+                'SESSION_REVOKE_FAILED'
+            );
+        }
+
+        if (respuesta.ok) return true;
+
+        // La sesión del admin que ejecuta la operación es el problema: 401/403 propios
+        if (respuesta.status === 401 || respuesta.status === 403) {
+            const cuerpo = await cuerpoJson(respuesta);
+            const mapeado = mapearErrorBetterAuth(cuerpo?.code, respuesta.status);
+            throw new AppError(mapeado.message, mapeado.status, mapeado.code);
+        }
+
+        throw new AppError(
+            'No se pudieron revocar las sesiones del usuario.',
+            500,
+            'SESSION_REVOKE_FAILED'
+        );
+    }
+
+    /**
+     * Fija la contraseña de un usuario (reset administrativo).
+     *
+     * H-07 / R-27: la política se valida AQUÍ, antes de llamar a la librería, porque
+     * `setUserPassword` acepta `aaaaaaaa`. La contraseña no se registra ni se audita.
+     *
+     * @param {{ userId: string, newPassword: string, headers?: Headers }} datos
+     * @returns {Promise<true>}
+     */
+    async definirPassword({ userId, newPassword, headers }) {
+        validatePasswordPolicy(newPassword);
+
+        const respuesta = await this.obtenerAuth().api.setUserPassword({
+            body: { userId, newPassword },
+            headers,
+            asResponse: true,
+        });
+
+        if (!respuesta.ok) {
+            if (respuesta.status === 404) {
+                throw new AppError('Usuario no encontrado.', 404, 'USER_NOT_FOUND');
+            }
+            const cuerpo = await cuerpoJson(respuesta);
+            const mapeado = mapearErrorBetterAuth(cuerpo?.code, respuesta.status);
+            throw new AppError(mapeado.message, mapeado.status, mapeado.code);
+        }
+
+        return true;
+    }
+
+    /**
+     * Cambia la contraseña del usuario autenticado verificando la actual.
+     *
+     * Con `revokeOtherSessions` la librería borra TODAS las sesiones del usuario
+     * (revocación global) y emite una sesión y una cookie nuevas, que se reenvían al
+     * cliente. Así el cambio de contraseña cierra las sesiones abiertas en la misma
+     * operación (S4, R-02).
+     *
+     * H-07: la política se valida antes de llamar a la librería.
+     *
+     * @param {{ currentPassword: string, newPassword: string, headers: Headers }} datos
+     * @returns {Promise<{ setCookies: string[] }>}
+     */
+    async cambiarPasswordPropia({ currentPassword, newPassword, headers }) {
+        validatePasswordPolicy(newPassword);
+
+        const respuesta = await this.obtenerAuth().api.changePassword({
+            body: { currentPassword, newPassword, revokeOtherSessions: true },
+            headers,
+            asResponse: true,
+        });
+
+        if (!respuesta.ok) {
+            const cuerpo = await cuerpoJson(respuesta);
+
+            if (cuerpo?.code === 'INVALID_PASSWORD') {
+                throw new AppError(
+                    'La contraseña actual es incorrecta.',
+                    401,
+                    'INVALID_CURRENT_PASSWORD'
+                );
+            }
+
+            const mapeado = mapearErrorBetterAuth(cuerpo?.code, respuesta.status);
+            throw new AppError(mapeado.message, mapeado.status, mapeado.code);
+        }
+
+        return { setCookies: setCookiesDe(respuesta) };
+    }
 }
 
 export default AuthService;

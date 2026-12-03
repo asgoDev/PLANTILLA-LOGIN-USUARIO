@@ -1,6 +1,14 @@
 import AppError from '../../shared/errors/AppError.js';
 import { toUserDTO } from '../../shared/dtos/user.dto.js';
+import { nombreCompleto } from '../users/user.provision.service.js';
 
+/**
+ * Servicio de perfil del usuario autenticado.
+ *
+ * El email ya no es editable desde aquí (§3.2, decisión #9): la identidad la cambia
+ * solo un administrador. La contraseña se delega en Better Auth con revocación
+ * global de sesiones (S4, R-02).
+ */
 class ProfileService {
   constructor({ userRepository, authService }) {
     this.userRepo = userRepository;
@@ -30,30 +38,21 @@ class ProfileService {
       throw new AppError('Usuario no encontrado.', 404, 'USER_NOT_FOUND');
     }
 
-    // Si se intenta cambiar el email, verificar que no esté en uso por otro usuario
-    if (data.email && data.email !== user.email) {
-      const existing = await this.userRepo.findOne({ email: data.email });
-      if (existing && existing._id.toString() !== userId.toString()) {
-        throw new AppError(
-          'El correo electrónico ya está registrado por otro usuario.',
-          409,
-          'EMAIL_ALREADY_EXISTS'
-        );
-      }
-    }
-
-    // Campos editables por el propio usuario
-    const allowedFields = ['nombre', 'apellido', 'email', 'telefono', 'direccion', 'fotoPerfil'];
+    // Campos editables por el propio usuario (sin `email`, ver S2)
+    const allowedFields = ['nombre', 'apellido', 'telefono', 'direccion', 'fotoPerfil'];
     for (const field of allowedFields) {
       if (data[field] !== undefined) {
         user[field] = data[field];
       }
     }
 
-    await this.userRepo.save(user);
+    // `name` es el campo que consume Better Auth: se recalcula en el mismo lugar que
+    // en el alta para que no quede desincronizado (decisión #8).
+    if (data.nombre !== undefined || data.apellido !== undefined) {
+      user.name = nombreCompleto(user.nombre, user.apellido);
+    }
 
-    // Invalidar cache de sesión
-    await this.authService?.invalidateUserSessionCache(userId);
+    await this.userRepo.save(user);
 
     return toUserDTO(user);
   }
@@ -72,9 +71,6 @@ class ProfileService {
     user.fotoPerfil = fotoPerfil || null;
     await this.userRepo.save(user);
 
-    // Invalidar cache de sesión
-    await this.authService?.invalidateUserSessionCache(userId);
-
     return toUserDTO(user);
   }
 
@@ -82,40 +78,35 @@ class ProfileService {
    * Cambia la contraseña del usuario autenticado verificando la contraseña actual.
    *
    * SEGURIDAD:
-   *  - Requiere la contraseña actual para autorizar el cambio (previene abuso de sesiones robadas).
-   *  - Usa .save() para que el pre-save hook de Mongoose hashee la nueva contraseña con bcrypt.
-   *  - Invalida la cache de sesión del usuario al terminar.
+   *  - Requiere la contraseña actual para autorizar el cambio (previene abuso de
+   *    sesiones robadas); la verificación la hace Better Auth.
+   *  - `validatePasswordPolicy` se aplica antes de la librería (H-07).
+   *  - Revoca todas las sesiones abiertas y emite una sesión nueva: las cookies
+   *    resultantes se devuelven al controlador para reenviarlas.
    *
-   * @param {string} userId          ID del usuario autenticado
-   * @param {string} currentPassword Contraseña actual en texto plano
-   * @param {string} newPassword     Nueva contraseña en texto plano (ya validada por Zod)
+   * @param {string} userId
+   * @param {{ currentPassword: string, newPassword: string }} datos
+   * @param {{ headers: Headers }} opciones
+   * @returns {Promise<{ setCookies: string[] }>}
    */
-  async changePassword(userId, { currentPassword, newPassword }) {
-    // 1. Obtener el usuario incluyendo el campo password (select: false en el modelo)
-    const user = await this.userRepo.findById(userId, '+password');
+  async changePassword(userId, { currentPassword, newPassword }, { headers } = {}) {
+    const user = await this.userRepo.findById(userId);
     if (!user) {
       throw new AppError('Usuario no encontrado.', 404, 'USER_NOT_FOUND');
     }
 
-    // 2. Verificar la contraseña actual — timing-safe vía bcrypt.compare
-    const isMatch = await this.userRepo.comparePassword(user, currentPassword);
-    if (!isMatch) {
-      throw new AppError(
-        'La contraseña actual es incorrecta.',
-        401,
-        'INVALID_CURRENT_PASSWORD'
-      );
-    }
+    const { setCookies } = await this.authService.cambiarPasswordPropia({
+      currentPassword,
+      newPassword,
+      headers,
+    });
 
-    // 3. Asignar la nueva contraseña — el pre-save hook la hashea automáticamente
-    user.password = newPassword;
+    // El cambio obligatorio queda cumplido en el mismo momento del cambio
     user.debeCambiarPassword = false;
     await this.userRepo.save(user);
 
-    // 4. Invalidar cache de sesión para forzar nueva autenticación
-    await this.authService?.invalidateUserSessionCache(userId);
+    return { setCookies };
   }
-
 }
 
 export default ProfileService;

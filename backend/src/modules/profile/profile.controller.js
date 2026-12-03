@@ -1,4 +1,5 @@
 import { successResponse } from '../../shared/dtos/response.dto.js';
+import { cabecerasDePeticion } from '../auth/better-auth.js';
 
 class ProfileController {
   constructor({ profileService }) {
@@ -46,10 +47,18 @@ class ProfileController {
    * PUT /api/profile/password
    * Cambia la contraseña del usuario autenticado.
    * Requiere currentPassword para verificación antes de aplicar el cambio.
+   * Reenvía la cookie de la sesión renovada: el cambio revoca las anteriores.
    */
   async changePassword(req, res, next) {
     try {
-      await this.profileService.changePassword(req.user.id, req.body);
+      const { setCookies } = await this.profileService.changePassword(
+        req.user.id,
+        req.body,
+        { headers: cabecerasDePeticion(req) }
+      );
+
+      for (const linea of setCookies) res.append('set-cookie', linea);
+
       res.json(successResponse(null, 'Contraseña actualizada exitosamente'));
     } catch (error) {
       next(error);
