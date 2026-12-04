@@ -429,7 +429,7 @@ export default function AuditoriaPage() {
               type="submit"
               variant="primary"
               size="sm"
-              className="h-[38px] px-3 flex-shrink-0"
+              className="h-[38px] px-3 shrink-0"
               title="Buscar usuario"
             >
               <Icon name="search" size="18px" />

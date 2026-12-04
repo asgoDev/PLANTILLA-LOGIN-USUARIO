@@ -48,7 +48,7 @@ export default function UserDetailModal({
         <div className="flex items-center gap-md">
           <Avatar name={fullName} size="lg" />
           <div>
-            <h2 className="text-title-md font-bold text-on-surface leading-tight">{fullName}</h2>
+            <h2 className="font-bold text-on-surface leading-tight">{fullName}</h2>
             <p className="text-body-sm text-on-surface-variant">{user.email}</p>
             {/* Badges */}
             <div className="flex flex-wrap gap-xs mt-xs">
@@ -81,7 +81,7 @@ export default function UserDetailModal({
         {/* Botón cerrar */}
         <button
           onClick={closeModal}
-          className="flex-shrink-0 p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-outline-variant/15 transition-colors"
+          className="shrink-0 p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-outline-variant/15 transition-colors"
           title="Cerrar"
         >
           <Icon name="close" size="20px" />

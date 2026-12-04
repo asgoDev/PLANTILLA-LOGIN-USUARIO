@@ -280,7 +280,7 @@ export default function UserFormPage() {
                 Cédula {!isReadOnly && <span className="text-error font-bold">*</span>}
               </label>
               <div className="flex gap-xs">
-                <div className="relative flex-shrink-0">
+                <div className="relative shrink-0">
                   <select
                     value={cedulaTipo}
                     onChange={(e) => !isReadOnly && setCedulaTipo(e.target.value)}

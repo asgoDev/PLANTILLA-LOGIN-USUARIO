@@ -371,7 +371,7 @@ export default function ProfilePage() {
             {/* Información Rápida en el Header */}
             <div className="flex-1 text-center sm:text-left space-y-1 mt-2 sm:mt-0">
               <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                <h3 className="text-title-lg font-bold text-on-surface">
+                <h3 className="font-bold text-on-surface">
                   {fullName}
                 </h3>
                 <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-label-sm font-semibold self-center sm:self-auto ${profile?.role === 'admin'
@@ -708,8 +708,8 @@ export default function ProfilePage() {
 
               {/* Indicador de Fortaleza */}
               {newPasswordValue && (
-                <div className="space-y-1 animate-fade-in pt-1">
-                  <div className="flex items-center justify-between text-label-xs text-on-surface-variant">
+                <div className="space-y-1 pt-1">
+                  <div className="flex items-center justify-between text-on-surface-variant">
                     <span>
                       Fortaleza: <strong className="font-semibold text-on-surface">{pwdStrength.label}</strong>
                     </span>
@@ -778,9 +778,9 @@ export default function ProfilePage() {
 
       {/* ── Modal de Logout con Countdown de 5 Segundos ── */}
       {showLogoutModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-md bg-black/60 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-md bg-black/60 backdrop-blur-sm">
           <div
-            className="w-full max-w-md bg-surface-container-lowest rounded-3xl p-xl shadow-2xl border border-outline-variant/30 text-center space-y-lg animate-scale-in font-montserrat"
+            className="w-full max-w-md bg-surface-container-lowest rounded-3xl p-xl shadow-2xl border border-outline-variant/30 text-center space-y-lg font-montserrat"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Ícono de éxito con animación */}
@@ -803,7 +803,7 @@ export default function ProfilePage() {
               <span className="w-3 h-3 rounded-full bg-primary animate-ping" />
               <p className="text-body-md font-medium text-on-surface">
                 Cerrando sesión en{' '}
-                <span className="inline-flex items-center justify-center min-w-[28px] h-7 px-2 rounded-lg bg-primary text-on-primary font-bold text-title-sm">
+                <span className="inline-flex items-center justify-center min-w-[28px] h-7 px-2 rounded-lg bg-primary text-on-primary font-bold">
                   {countdown}
                 </span>{' '}
                 {countdown === 1 ? 'segundo' : 'segundos'}...

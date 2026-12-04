@@ -734,19 +734,21 @@
 }
 
 /* ⚠️ DEUDA (no tocar sin acuerdo; queda fuera de la limpieza de temas):
-   las dos reglas siguientes son selectores estructurales frágiles. Dependen del
-   orden y del anidamiento real del DOM (un div sin clase cuyo primer hijo sea
-   `.rounded-xl`, o el hermano anterior a un <form>), así que cualquier cambio de
-   marcado en el dashboard o en el login las rompe en silencio y ninguna
-   herramienta de tipos lo detecta. Lo correcto es reemplazarlas por una clase
-   explícita en el componente, pero eso toca las páginas y va en otra unidad.
-   Además hardcodean #00FF41 en vez de usar los tokens del tema. */
-[data-theme="matrix"] main>div>div>div:first-child.rounded-xl {
-  background: #000;
-  border: 1px solid #00FF41;
-  color: #00FF41;
-}
+   la regla de abajo es un selector estructural frágil. Depende del orden real del
+   DOM (cualquier div que tenga un <form> como hermano posterior), así que un cambio
+   de marcado la rompe en silencio y ninguna herramienta de tipos lo detecta. Lo
+   correcto es reemplazarla por una clase explícita en cada componente afectado,
+   pero eso toca las páginas y va en la Fase 2 de Tailwind 4 (T3), que reescribe
+   selectores igual. Medido el 2026-12-04: hoy pinta en UserFormPage.jsx:188,
+   ProfilePage.jsx (formularios en :425 y :670) y AuditoriaPage.jsx (formulario en
+   :400); no puede pintar el login porque LoginPage no se renderiza dentro de <main>.
+   Además hardcodea #00FF41 en vez de usar los tokens del tema.
 
+   Se eliminó la regla hermana `main>div>div>div:first-child.rounded-xl`: estaba
+   muerta. Exigía un div.rounded-xl primero-hijo en profundidad 3, y en el árbol
+   real el HeroSection ya es rounded-xl en profundidad 2 (DashboardPage.jsx:24),
+   el primer hijo de AdminDashboard es un div.grid sin rounded-xl (:17) y los hijos
+   de QuickActions son <Link>, no div. */
 [data-theme="matrix"] main div:has(~form) {
   background: #000;
   color: #00FF41;

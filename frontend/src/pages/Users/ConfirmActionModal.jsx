@@ -77,7 +77,7 @@ export default function ConfirmActionModal({
         </div>
 
         <div className="space-y-2">
-          <h2 className="text-title-md font-bold text-on-surface">{titulo}</h2>
+          <h2 className="font-bold text-on-surface">{titulo}</h2>
           {mensaje && (
             <p className="text-body-sm text-on-surface-variant">{mensaje}</p>
           )}

@@ -1,7 +1,7 @@
 # Migración a Tailwind 4
 
 > Objetivo: pasar de `tailwindcss@3.4.17` a la versión actual sin cambiar la identidad visual de los ocho temas.
-> Estado: planificado, sin ejecutar. Rama prevista: una propia, por fase; no se mezcla con otras unidades.
+> Estado: **T1 cerrada el 2026-12-04** sobre `main` (la rama `fix/temas-y-limpieza` ya estaba integrada). T2–T4 sin ejecutar. Falta sólo tu recorrido visual de los ocho temas.
 > Base de la medición: `frontend/` en `c920944` (branch `fix/temas-y-limpieza`). Todo dato de aquí se midió leyendo el código, no la documentación.
 
 ## Specs
@@ -64,7 +64,7 @@ Además, `--color-primary` ya es literalmente el namespace `@theme` de v4: si no
 
 | ID | Tarea | Specs | Ruta | Commit |
 |---|---|---|---|---|
-| T1 | **Fase 0 — preparación sin cambio visual**: borrar las 12 clases muertas, fijar color a los 4 bordes, `flex-shrink-0`→`shrink-0` (6), y reemplazar los dos selectores frágiles de matrix por clases explícitas | S4, S2 | inline, rama propia | pendiente |
+| T1 | **Fase 0 — preparación sin cambio visual**: borrar las clases muertas, `flex-shrink-0`→`shrink-0` (6), y saldar los selectores de matrix | S4, S2 | inline, `main` | hecho (regla A borrada por muerta; regla B diferida a T3) |
 | T2 | **Fase 1 — sacar `withOpacity()`**: los 47 colores pasan a `rgb(var(--color-x) / <alpha-value>)` estático; sigue en v3; verificación visual de los 8 temas | S1, S5 | rama propia | pendiente |
 | T3 | **Fase 2 — salto a v4**: `@import "tailwindcss"`, tokens a `@theme inline` renombrados (`--tpl-*`), `@tailwindcss/vite`, fuera `tailwind.config.js` y `postcss.config.js`, aplicar los renombres de S2 | S2, S6 | rama propia, ejecuta después de T2 | pendiente |
 | T4 | **Fase 3 — verificación**: 8 temas × login, dashboard, usuarios, auditoría, perfil y modales; contraste ≥4,5:1; `pnpm build`; revisión de `space-y` y `divide-y` | S3 | inline | pendiente |
@@ -96,14 +96,16 @@ Antes de borrar, confirmá con grep que no hay ninguna definición de esos nombr
 
 **Verificado al escribir este plan**: ninguna de las doce está definida. Ojo con una trampa: `index.css:831` define `.animate-fade-in-up`, que **no** es `animate-fade-in`. El primero se usa y existe; el segundo no existe en ningún lado, así que las tres apariciones de `ProfilePage.jsx` se pueden borrar sin efecto visual.
 
-### T1.2 — Fijar color a los cuatro bordes
+Las doce clases del plan son muertas, pero el inventario estaba incompleto. Confirmado contra `tailwind.config.js` (los `fontSize`/`fontFamily` no tienen claves `title-*` ni `label-xs`) y contra `index.css` (no hay `.animate-fade-in` ni `.animate-scale-in`; sólo `.animate-fade-in-up`, `.animate-gradient`, `.animate-pulse-ring`, `.animate-modal-enter`). Además de las doce aparecieron cinco usos no inventariados: `text-title-md` en `ConfirmActionModal.jsx:80`, `ResetPasswordModal.jsx:74`, `TemporaryPasswordModal.jsx:54`, `UserDetailModal.jsx:51` y `text-title-sm` en `ProfilePage.jsx:806`. Los 17 usos se borraron en 8 archivos; grep de cierre vacío y `pnpm build` OK (268 módulos, 12,01 s).
 
-Hoy dependen del default de Tailwind (`gray-200`); en v4 el default pasa a `currentColor` y se verían distintos.
+### T1.2 — Fijar color a los cuatro bordes → **descartado, falsos positivos**
 
-- `frontend/src/components/ui/Input.jsx:40`
-- `frontend/src/pages/Users/UserFormPage.jsx:315, 389, 448`
+El plan los contó con un grep de `border` desnudo, pero los cuatro casos ya reciben color por un ternario en el mismo `className`, así que **no** dependen del default `gray-200` de v3:
 
-Usá el token de borde que ya empleen los inputs vecinos (la paleta es Material 3, así que `border-outline-variant` o `border-outline` deberían existir en los ocho bloques; verificalo antes de elegir).
+- `Input.jsx:40` → `border-outline-variant/40 hover:border-outline` o `border-error` (`:49-50`).
+- `UserFormPage.jsx:315` → ternario en `:320`; `:389` → ternario en `:393`; `:448` → ternario en `:452`.
+
+No se tocó ninguno. Lo que sí quedó verificado es que `--color-outline-variant` y `--color-outline` están definidos en los **8** bloques de tema, así que el token correcto existe si alguna vez hace falta fijarlo.
 
 ### T1.3 — `flex-shrink-0` → `shrink-0`
 
@@ -115,18 +117,23 @@ Ya hay cuatro `shrink-0` en el código (p. ej. `ProfilePage.jsx:739`): la conven
 
 ### T1.4 — Reemplazar los dos selectores frágiles de matrix
 
-En `frontend/src/index.css`:
+En `frontend/src/index.css` (las líneas del plan, 682/688, están desfasadas; hoy son **744 y 750**, y el bloque lleva encima un comentario que las declara deuda y prohíbe tocarlas sin acuerdo):
 
-- `:682` — `[data-theme="matrix"] main>div>div>div:first-child.rounded-xl`
-- `:688` — `[data-theme="matrix"] main div:has(~form)`
+- `:744` — `[data-theme="matrix"] main>div>div>div:first-child.rounded-xl`
+- `:750` — `[data-theme="matrix"] main div:has(~form)`
 
-Procedimiento: identificar qué elemento real apuntan (una tarjeta del dashboard y el contenedor de un formulario), agregarle una clase semántica en el componente (`card-matrix`, `form-matrix` o similar) y reescribir la regla con esa clase. No cambia el resultado visual, pero deja de depender de la estructura del DOM.
+**Medición (no supuesta).** `<main>` existe en un solo lugar, `AppLayout.jsx:25`, y sólo envuelve las rutas protegidas anidadas (`App.jsx:98`). `LoginPage` (`App.jsx:83`) y `ChangePasswordPage` (`App.jsx:97`) quedan **fuera** de `AppLayout`, así que ninguna de las dos reglas puede pintar el login.
+
+- **Regla A (`:744`) pinta nada hoy.** El recorrido real del dashboard es `main` → wrapper `div.space-y-lg` (`DashboardPage.jsx`) → raíz de `HeroSection` (`DashboardPage.jsx:24`, que ya es `rounded-xl` en profundidad 2). En profundidad 3, el primer hijo de `AdminDashboard` es `div.grid` sin `rounded-xl` (`AdminDashboard.jsx:17`), y los hijos de `QuickActions` son `<Link>` (`QuickActions.jsx:44`), no `div`. No existe el `div.rounded-xl` primero-hijo que la regla exige: **se rompió en silencio**, que es exactamente la trampa que el comentario del CSS advierte. Borrarla no cambia nada visual.
+- **Regla B (`:750`) sí pinta.** Matchea todo `div` dentro de `main` que tenga un `<form>` como hermano posterior. Hay `div` con hermano `<form>` en tres páginas: `UserFormPage.jsx:188` (el encabezado de la página, hermano del `<form>` de `:214`), `ProfilePage.jsx` (formularios en `:425` y `:670`) y `AuditoriaPage.jsx` (formulario de `:400`). Reproducirla con clases semánticas exige fijar los matches exactos de las tres páginas: no es el cambio “sin efecto visual” de una línea que el plan suponía.
+
+**Decisión del humano (2026-12-04): cerrar T1 ya, borrando la regla A por muerta y difiriendo la regla B a T3.** Fundamento: T3 reescribe selectores de todos modos, y tocar el tema `matrix` sin verificación visual automatizada agrega riesgo a una fase que se definió como “sin cambio visual”. La regla B quedó en `index.css` con la medición de sus matches escrita al lado.
 
 ### Verificación de T1
 
 1. `pnpm build` en `frontend/` → debe pasar.
 2. Recorrer los **ocho temas** y confirmar que no cambió nada: login, dashboard, usuarios (lista + formulario), auditoría, perfil y un modal.
-3. Greps de cierre: sin `flex-shrink-0`, sin `text-title-`, sin `animate-fade-in`, y `index.css` sin `:has(~form)` ni `div>div>div:first-child`.
+3. Greps de cierre: sin `flex-shrink-0`, sin `text-title-`, sin `text-label-xs`, sin `font-title-lg`, sin `animate-fade-in`/`animate-scale-in`, y `index.css` sin `div>div>div:first-child`. La regla `div:has(~form)` **se conserva por decisión** y queda como deuda de T3.
 4. Commit único: `refactor(frontend): preparar estilos para Tailwind 4`.
 
 ### Qué NO entra en T1
@@ -152,5 +159,13 @@ Procedimiento: identificar qué elemento real apuntan (una tarjeta del dashboard
 **L2 (evidencia):** evaluación read-only del frontend sobre `c920944`, con `path:line` en cada afirmación; los conteos de S1–S4 salen de greps sobre `frontend/src`, no de estimaciones.
 
 **L3 (decisiones):** la ruta CSS-first (S6) se elige **después** de sacar la color-función JS, no antes; el renombre de tokens a `--tpl-*` evita la colisión con el namespace de v4; Fase 2 va en rama propia y sin mezclar con otras unidades; no se agregan dependencias más allá de las dos de Tailwind 4.
+
+**L5 (evidencia de ejecución de T1, 2026-12-04):** T1.1 y T1.3 aplicadas en 9 archivos; `pnpm build` OK (268 módulos, 12,01 s) y greps de cierre vacíos. T1.2 descartada como falso positivo. T1.4 resultó no ser mecánica: la regla A es CSS muerto y la B tiene efecto real en tres páginas; el mapeo está medido arriba.
+
+**L6 (decisión del humano, 2026-12-04, verbatim):**
+
+> Cerrar T1 ya: borrar la regla muerta y diferir la B a T3
+
+Aplicada: regla A eliminada de `index.css`, regla B conservada con su medición anotada, T1 cerrada y commit propuesto abajo.
 
 **L4 (por qué no se hace ahora):** el proyecto no tiene runner de tests de UI ni CI, así que la verificación de las cuatro fases es visual y manual. Eso hace que el salto a v4 sea caro de validar y barato de romper: conviene tener las ocho paletas completas y el terreno limpio (T1, T2) antes de intentarlo.

@@ -51,7 +51,7 @@ export default function TemporaryPasswordModal({ password, nombreUsuario }) {
               <Icon name="key" size="26px" />
             </div>
             <div>
-              <h2 className="text-title-md font-bold text-on-surface leading-tight">
+              <h2 className="font-bold text-on-surface leading-tight">
                 Contraseña temporal
               </h2>
               {nombreUsuario && (
@@ -61,7 +61,7 @@ export default function TemporaryPasswordModal({ password, nombreUsuario }) {
           </div>
           <button
             onClick={closeModal}
-            className="flex-shrink-0 p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-outline-variant/15 transition-colors"
+            className="shrink-0 p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-outline-variant/15 transition-colors"
             title="Cerrar"
           >
             <Icon name="close" size="20px" />

@@ -134,7 +134,7 @@ export default function AuditoriaDetailModal({ log }) {
         {/* Botón cerrar */}
         <button
           onClick={closeModal}
-          className="flex-shrink-0 p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-outline-variant/15 transition-colors"
+          className="shrink-0 p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-outline-variant/15 transition-colors"
           title="Cerrar"
         >
           <Icon name="close" size="20px" />

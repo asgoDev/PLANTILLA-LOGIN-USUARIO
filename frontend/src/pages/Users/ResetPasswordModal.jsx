@@ -71,7 +71,7 @@ export default function ResetPasswordModal({ user, emailEnabled = false, onConfi
             <Icon name="lock_reset" size="24px" />
           </div>
           <div>
-            <h2 className="text-title-md font-bold text-on-surface leading-tight">
+            <h2 className="font-bold text-on-surface leading-tight">
               Restablecer contraseña
             </h2>
             <p className="text-body-sm text-on-surface-variant">{nombre}</p>
@@ -80,7 +80,7 @@ export default function ResetPasswordModal({ user, emailEnabled = false, onConfi
         <button
           onClick={cerrar}
           disabled={isPending}
-          className="flex-shrink-0 p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-outline-variant/15 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          className="shrink-0 p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-outline-variant/15 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           title="Cerrar"
         >
           <Icon name="close" size="20px" />
