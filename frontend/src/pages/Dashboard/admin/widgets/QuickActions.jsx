@@ -45,7 +45,7 @@ export default function QuickActions() {
         >
           <div
             className="w-10 h-10 rounded-lg bg-primary-container/10 text-primary flex items-center justify-center mb-3
-                        group-hover:bg-primary group-hover:text-white transition-colors"
+                        group-hover:bg-primary group-hover:text-on-primary transition-colors"
           >
             <Icon name={action.icon} />
           </div>

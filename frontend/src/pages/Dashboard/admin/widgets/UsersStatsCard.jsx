@@ -24,7 +24,7 @@ export default function UsersStatsCard({ data, isLoading }) {
         value={isLoading ? '—' : data?.activeUsersCount}
         icon="verified_user"
         trend="Cuentas con estado activo"
-        colorClass="text-secondary bg-secondary-container/20 group-hover:bg-secondary group-hover:text-white"
+        colorClass="text-secondary bg-secondary-container/20 group-hover:bg-secondary group-hover:text-on-secondary"
       />
     </>
   );

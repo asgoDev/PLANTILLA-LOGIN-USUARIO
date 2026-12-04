@@ -1,7 +1,7 @@
 # Migración a Tailwind 4
 
 > Objetivo: pasar de `tailwindcss@3.4.17` a la versión actual sin cambiar la identidad visual de los ocho temas.
-> Estado: **T1 y T2 cerradas** (`9606693`, `42cda17` en `main`) y **T3 cerrada** en la rama `refactor/tailwind-fase-2`, todo el 2026-12-04. Queda **T4**, que es tu recorrido visual de los ocho temas.
+> Estado: **T1, T2 y T3 cerradas** (`9606693`, `42cda17` en `main`; `f6980b9` en `refactor/tailwind-fase-2`), 2026-12-04. **T4 en curso**: contraste medido y parcialmente corregido; falta tu recorrido visual de los ocho temas y decidir los riesgos R-35..R-37.
 > Base de la medición: `frontend/` en `c920944` (branch `fix/temas-y-limpieza`). Todo dato de aquí se midió leyendo el código, no la documentación.
 
 ## Specs
@@ -67,7 +67,7 @@ Además, `--color-primary` ya es literalmente el namespace `@theme` de v4: si no
 | T1 | **Fase 0 — preparación sin cambio visual**: borrar las clases muertas, `flex-shrink-0`→`shrink-0` (6), y saldar los selectores de matrix | S4, S2 | inline, `main` | hecho (regla A borrada por muerta; regla B diferida a T3) |
 | T2 | **Fase 1 — sacar `withOpacity()`**: los 47 colores pasan a `rgb(var(--color-x) / <alpha-value>)` estático; sigue en v3; verificación visual de los 8 temas | S1, S5 | rama propia | hecho en `refactor/tailwind-fase-1` |
 | T3 | **Fase 2 — salto a v4**: `@import "tailwindcss"`, tokens a `@theme inline` renombrados (`--tpl-*`), `@tailwindcss/vite`, fuera `tailwind.config.js` y `postcss.config.js`, aplicar los renombres de S2 | S2, S6 | rama propia, ejecuta después de T2 | hecho en `refactor/tailwind-fase-2` |
-| T4 | **Fase 3 — verificación**: 8 temas × login, dashboard, usuarios, auditoría, perfil y modales; contraste ≥4,5:1; `pnpm build`; revisión de `space-y` y `divide-y` | S3 | inline | pendiente |
+| T4 | **Fase 3 — verificación**: 8 temas × login, dashboard, usuarios, auditoría, perfil y modales; contraste ≥4,5:1; `pnpm build`; revisión de `space-y` y `divide-y` | S3 | inline | parcial: contraste medido y 4 fallos de paleta abiertos (R-35..R-37) |
 
 Secuencia: T1 y T2 pueden ir juntas en una rama (T2 depende de que T1 no toque las mismas líneas). T3 es su propia rama y no se mezcla con nada más: si algo se ve distinto, tiene que ser atribuible a v4.
 
@@ -180,6 +180,32 @@ Rama `refactor/tailwind-fase-2`: 19 archivos. `tailwindcss 4.3.5` + `@tailwindcs
 
 ---
 
+## Detalle de ejecución — T4 (verificación de contraste, parcial)
+
+**El contraste no pasó.** Se midió cada par de tokens en los ocho temas con la fórmula WCAG (luminancia relativa sRGB) y se cruzó con el uso real de cada par en el JSX, para no reportar combinaciones que la UI nunca renderiza. `pnpm build` exit 0. **Ninguno de estos fallos los introdujo la migración**: los 376 valores de token son idénticos antes y después de T3 (comparados como conjunto, 0 diferencias) y las clases son preexistentes.
+
+**Corregido en esta fase** (era `text-white` hardcodeado sobre fondos de token, prohibido por la convención del proyecto):
+
+| Archivo | Cambio | Efecto |
+|---|---|---|
+| `UsersStatsCard.jsx:27` | `group-hover:text-white` → `text-on-secondary` | dark 1,67→11,01 · matrix 1,84→10,66 |
+| `AuditStatsCard.jsx:19` | `group-hover:text-white` → `text-on-tertiary` | dark 1,73→9,32 · matrix 1,28→15,33 |
+| `QuickActions.jsx:48` | `group-hover:text-white` → `text-on-primary` | dark 1,75→9,44 · matrix 1,37→14,40 |
+
+**No corregido a propósito:** `UsersStatsCard.jsx:20` conserva `text-white` sobre `bg-primary-container`. Cambiarlo a `text-on-primary-container` **empeoraría** el resultado (pasaría de 2 a 4 temas fallando), porque el problema está en el token, no en la clase: ver R-37.
+
+### Riesgos nuevos (preexistentes, detectados en T4)
+
+- **R-35 — tema `midnight`, contraste insuficiente**: `on-secondary/secondary` 2,98:1, `on-tertiary/tertiary` 1,86:1 y `on-error/error` 2,77:1. Afecta los hovers de las dos tarjetas del dashboard y el botón destructivo. Corregir exige decidir valores de paleta.
+- **R-36 — tema `matrix`, botón destructivo**: `on-error/error` 3,52:1. Mismo caso: es un valor de token.
+- **R-37 — `primary-container` en cuatro temas**: `on-primary-container/primary-container` da ocean 3,78, red 4,45, rose 4,31 y slate 4,12; con blanco, ocean 3,97 y slate 4,33. Afecta las iniciales del `Avatar` y el hover de `UsersStatsCard`. Ni el token ni el blanco alcanzan 4,5:1 en esos temas.
+
+**Pares descartados como teóricos**: `on-tertiary/tertiary` y `on-secondary/secondary` no se renderizan como texto sobre fondo sólido en ninguna pantalla; todos sus usos reales son `*-container`.
+
+**Falta**: el recorrido visual de los ocho temas (login, dashboard, usuarios, auditoría, perfil y modales) con foco en degradados (`oklab`), `space-y-*`/`divide-y`, el Toaster y el tema matrix.
+
+---
+
 ## Cómo retomar en una sesión nueva
 
 1. Mergear `fix/temas-y-limpieza` a `main` y crear la rama de T1 desde ahí.
@@ -204,8 +230,12 @@ Rama `refactor/tailwind-fase-2`: 19 archivos. `tailwindcss 4.3.5` + `@tailwindcs
 
 Aplicada: regla A eliminada de `index.css`, regla B conservada con su medición anotada, T1 cerrada en el commit `9606693`.
 
-**L8 (ejecución de T3, 2026-12-04, rama `refactor/tailwind-fase-2`):** v4 instalado, CSS-first con `@theme inline`, 376 tokens a `--tpl-*`, configs de v3 borradas, `postcss`/`autoprefixer` retirados y renombres de S2 aplicados. `pnpm build` exit 0. Hallazgo no previsto: `@theme inline` no emite los `--color-*`, así que los `style` inline del Toaster en `main.jsx` hubo que pasarlos a `--tpl-*`. Queda T4 (verificación visual de los ocho temas).
-
 **L7 (ejecución de T2, 2026-12-04):** helper borrado y 47 colores a `'rgb(var(--color-x) / <alpha-value>)'`. Verificado por diferencia de CSS compilado normalizado: 0 líneas. Sigue en v3. No se tocaron los valores de los tokens.
+
+**L8 (ejecución de T3, 2026-12-04, rama `refactor/tailwind-fase-2`):** v4 instalado, CSS-first con `@theme inline`, 376 tokens a `--tpl-*`, configs de v3 borradas, `postcss`/`autoprefixer` retirados y renombres de S2 aplicados. `pnpm build` exit 0. Hallazgo no previsto: `@theme inline` no emite los `--color-*`, así que los `style` inline del Toaster en `main.jsx` hubo que pasarlos a `--tpl-*`. Commit `f6980b9`.
+
+**L9 (T4 parcial, 2026-12-04):** la verificación de contraste se hizo con un script de una corrida sobre los tokens de `index.css` cruzado con el uso real en JSX. No pasó: 4 fallos de paleta abiertos como R-35 (midnight: secondary 2,98, tertiary 1,86, error 2,77), R-36 (matrix: error 3,52) y R-37 (primary-container en ocean/red/rose/slate, 3,78 a 4,45). Se corrigieron 3 `text-white` hardcodeados que fallaban en dark y matrix. **Decisión del humano: sólo el swap de tokens; la paleta queda como deuda.**
+
+**L10 (frontera de entrega, 2026-12-04):** la rama `refactor/tailwind-fase-2` acumula 1.281 líneas propias en 3 commits, por encima del slice de ~400 líneas. No se parte porque T3 es todo o nada a nivel build (los nombres de v4 no existen en v3) y T1/T2 ya están en `main`. Al publicar, la forma elegida es una sola PR con el rango completo, no slices encadenados.
 
 **L4 (por qué no se hace ahora):** el proyecto no tiene runner de tests de UI ni CI, así que la verificación de las cuatro fases es visual y manual. Eso hace que el salto a v4 sea caro de validar y barato de romper: conviene tener las ocho paletas completas y el terreno limpio (T1, T2) antes de intentarlo.

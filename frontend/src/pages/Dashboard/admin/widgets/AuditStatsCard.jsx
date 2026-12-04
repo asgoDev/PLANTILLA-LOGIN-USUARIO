@@ -16,7 +16,7 @@ export default function AuditStatsCard({ data, isLoading }) {
       value={isLoading ? '—' : data?.auditCount}
       icon="history"
       trend="Acciones registradas"
-      colorClass="text-tertiary bg-tertiary-fixed-dim/20 group-hover:bg-tertiary group-hover:text-white"
+      colorClass="text-tertiary bg-tertiary-fixed-dim/20 group-hover:bg-tertiary group-hover:text-on-tertiary"
     />
   );
 }
