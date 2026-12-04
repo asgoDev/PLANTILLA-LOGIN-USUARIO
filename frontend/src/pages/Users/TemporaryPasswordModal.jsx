@@ -85,7 +85,7 @@ export default function TemporaryPasswordModal({ password, nombreUsuario }) {
               autoComplete="off"
               spellCheck={false}
               onFocus={(e) => e.target.select()}
-              className="flex-1 min-w-0 bg-surface-container-lowest border border-outline-variant/40 rounded-lg px-3 py-2 font-mono text-body-md text-on-surface select-all focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+              className="flex-1 min-w-0 bg-surface-container-lowest border border-outline-variant/40 rounded-lg px-3 py-2 font-mono text-body-md text-on-surface select-all focus:outline-hidden focus:ring-2 focus:ring-primary/30 focus:border-primary"
             />
             <Button
               type="button"

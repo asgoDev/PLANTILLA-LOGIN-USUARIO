@@ -25,24 +25,24 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             // Los colores salen de los tokens del tema activo (index.css), no de
             // hex fijos: así los toasts siguen al tema, incluidos los oscuros.
             style: {
-              background: 'rgb(var(--color-surface-container))',
-              color: 'rgb(var(--color-on-surface))',
+              background: 'rgb(var(--tpl-surface-container))',
+              color: 'rgb(var(--tpl-on-surface))',
               fontFamily: 'Montserrat, sans-serif',
               fontSize: '14px',
               fontWeight: '500',
               borderRadius: '12px',
-              border: '1px solid rgb(var(--color-outline-variant) / 0.35)',
+              border: '1px solid rgb(var(--tpl-outline-variant) / 0.35)',
             },
             success: {
               iconTheme: {
-                primary: 'rgb(var(--color-primary))',
-                secondary: 'rgb(var(--color-on-primary))',
+                primary: 'rgb(var(--tpl-primary))',
+                secondary: 'rgb(var(--tpl-on-primary))',
               },
             },
             error: {
               iconTheme: {
-                primary: 'rgb(var(--color-error))',
-                secondary: 'rgb(var(--color-on-error))',
+                primary: 'rgb(var(--tpl-error))',
+                secondary: 'rgb(var(--tpl-on-error))',
               },
             },
           }}

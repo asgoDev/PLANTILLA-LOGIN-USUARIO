@@ -34,7 +34,7 @@ export default function TopBar({ onMenuToggle }) {
   }, [open]);
 
   return (
-    <header className="flex justify-between items-center w-full px-lg h-16 sticky top-0 z-30 bg-surface shadow-sm font-montserrat">
+    <header className="flex justify-between items-center w-full px-lg h-16 sticky top-0 z-30 bg-surface shadow-xs font-montserrat">
       {/* ── Izquierda: burger + título ── */}
       <div className="flex items-center md:gap-lg">
         <button

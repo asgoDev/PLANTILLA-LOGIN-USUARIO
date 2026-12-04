@@ -10,7 +10,7 @@ import Icon from '../../../components/ui/Icon';
  */
 export default function DashboardUnavailable({ role = 'desconocido' }) {
   return (
-    <div className="bg-surface-container-lowest p-8 rounded-xl border border-outline-variant/20 shadow-sm text-center py-12">
+    <div className="bg-surface-container-lowest p-8 rounded-xl border border-outline-variant/20 shadow-xs text-center py-12">
       <div className="w-16 h-16 rounded-full bg-secondary-container/20 text-secondary flex items-center justify-center mx-auto mb-4">
         <Icon name="dashboard_customize" size="32px" />
       </div>

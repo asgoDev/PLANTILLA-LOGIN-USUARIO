@@ -40,7 +40,7 @@ const Input = forwardRef(
               w-full bg-surface-container-low border rounded-lg
               px-4 py-3 text-body-md text-on-surface
               placeholder:text-outline font-montserrat
-              focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary
+              focus:outline-hidden focus:ring-2 focus:ring-primary/30 focus:border-primary
               transition-all duration-200
               ${icon ? 'pl-10' : ''}
               ${isPassword ? 'pr-10' : ''}

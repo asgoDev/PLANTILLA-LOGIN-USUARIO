@@ -285,7 +285,7 @@ export default function UserFormPage() {
                     value={cedulaTipo}
                     onChange={(e) => !isReadOnly && setCedulaTipo(e.target.value)}
                     disabled={isReadOnly}
-                    className="h-full bg-surface-container-low border border-outline-variant/40 rounded-lg pl-3 pr-8 text-body-md text-on-surface font-montserrat focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all appearance-none disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    className="h-full bg-surface-container-low border border-outline-variant/40 rounded-lg pl-3 pr-8 text-body-md text-on-surface font-montserrat focus:outline-hidden focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all appearance-none disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <option value="V">V</option>
                     <option value="E">E</option>
@@ -315,7 +315,7 @@ export default function UserFormPage() {
                       w-full bg-surface-container-low border rounded-lg
                       pl-10 pr-4 py-3 text-body-md text-on-surface
                       placeholder:text-outline font-montserrat
-                      focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary
+                      focus:outline-hidden focus:ring-2 focus:ring-primary/30 focus:border-primary
                       transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed
                       ${errors.cedula ? 'border-error focus:ring-error/30 focus:border-error' : 'border-outline-variant/40 hover:border-outline'}
                     `}
@@ -388,7 +388,7 @@ export default function UserFormPage() {
                     className={`
                       w-full bg-surface-container-low border rounded-lg
                       pl-10 pr-10 py-3 text-body-md text-on-surface
-                      font-montserrat focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary
+                      font-montserrat focus:outline-hidden focus:ring-2 focus:ring-primary/30 focus:border-primary
                       transition-all duration-200 appearance-none cursor-pointer
                       ${errors.modoAlta ? 'border-error focus:ring-error/30 focus:border-error' : 'border-outline-variant/40 hover:border-outline'}
                     `}
@@ -447,7 +447,7 @@ export default function UserFormPage() {
                   className={`
                     w-full bg-surface-container-low border rounded-lg
                     pl-10 pr-10 py-3 text-body-md text-on-surface
-                    font-montserrat focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary
+                    font-montserrat focus:outline-hidden focus:ring-2 focus:ring-primary/30 focus:border-primary
                     transition-all duration-200 appearance-none disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer
                     ${errors.role ? 'border-error focus:ring-error/30 focus:border-error' : 'border-outline-variant/40 hover:border-outline'}
                   `}

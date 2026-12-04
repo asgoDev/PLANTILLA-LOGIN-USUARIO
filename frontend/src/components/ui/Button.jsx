@@ -2,7 +2,7 @@ import { forwardRef } from 'react';
 
 const variants = {
   primary:
-    'bg-primary text-on-primary hover:bg-primary-container shadow-sm',
+    'bg-primary text-on-primary hover:bg-primary-container shadow-xs',
   secondary:
     'bg-secondary-container text-on-secondary-container hover:bg-secondary-fixed-dim',
   outline:

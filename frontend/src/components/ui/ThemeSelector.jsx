@@ -32,7 +32,7 @@ export default function ThemeSelector() {
           bg-surface-container-lowest text-on-surface text-label-sm font-label-sm
           border border-outline-variant rounded-lg px-2 py-1 cursor-pointer
           transition-colors hover:border-primary
-          focus:outline-none focus:ring-2 focus:ring-primary/60 focus:border-primary
+          focus:outline-hidden focus:ring-2 focus:ring-primary/60 focus:border-primary
         "
       >
         {siteConfig.themes.map((tema) => (

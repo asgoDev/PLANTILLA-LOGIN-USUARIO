@@ -25,7 +25,7 @@ function HeroSection({ user }) {
       {/*
         El degradado (primary → primary-container) va al 25 % de opacidad sobre el
         primario sólido. Motivo: en los temas oscuros el texto legible sobre `primary`
-        es oscuro (`--color-on-primary`) y `primary-container` también lo es, así que un
+        es oscuro (`--tpl-on-primary`) y `primary-container` también lo es, así que un
         degradado a plena opacidad hunde el contraste del texto en algún punto del
         recorrido. Con la mezcla acotada al 25 % el texto mantiene el mínimo de 4,5:1
         en los temas verificados y se conserva la profundidad visual. El número no está
@@ -34,7 +34,7 @@ function HeroSection({ user }) {
       */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-r from-primary via-primary-container to-primary opacity-25"
+        className="absolute inset-0 bg-linear-to-r from-primary via-primary-container to-primary opacity-25"
       />
 
       <div className="relative flex items-start justify-between p-8">
@@ -51,7 +51,7 @@ function HeroSection({ user }) {
             auditoría de acciones.
           </p>
         </div>
-        <div className="hidden md:flex items-center gap-2 bg-on-primary/10 px-4 py-2 rounded-lg backdrop-blur-sm">
+        <div className="hidden md:flex items-center gap-2 bg-on-primary/10 px-4 py-2 rounded-lg backdrop-blur-xs">
           <Icon name="verified_user" size="20px" />
           <span className="text-label-lg font-bold uppercase">{user?.role}</span>
         </div>

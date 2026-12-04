@@ -40,7 +40,7 @@ export default function QuickActions() {
         <Link
           key={action.title}
           to={action.path}
-          className="bg-surface-container-lowest p-lg rounded-xl shadow-sm border border-outline-variant/10 
+          className="bg-surface-container-lowest p-lg rounded-xl shadow-xs border border-outline-variant/10 
                      hover:shadow-md hover:border-primary/20 transition-all text-left group cursor-pointer"
         >
           <div

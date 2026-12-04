@@ -41,7 +41,7 @@ export default function Avatar({
         src={src}
         alt={alt || name}
         onError={() => setImgError(true)}
-        className={`${sizes[size] || sizes.md} rounded-full border-2 border-secondary shadow-sm object-cover ${className}`}
+        className={`${sizes[size] || sizes.md} rounded-full border-2 border-secondary shadow-xs object-cover ${className}`}
       />
     );
   }
@@ -49,7 +49,7 @@ export default function Avatar({
   return (
     <div
       className={`${sizes[size] || sizes.md} rounded-full bg-primary-container text-on-primary-container 
-        flex items-center justify-center font-bold tracking-wider select-none shadow-sm ${className}`}
+        flex items-center justify-center font-bold tracking-wider select-none shadow-xs ${className}`}
     >
       {initials || '?'}
     </div>

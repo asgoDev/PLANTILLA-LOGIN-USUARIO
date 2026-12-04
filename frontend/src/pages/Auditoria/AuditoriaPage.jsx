@@ -242,9 +242,9 @@ export default function AuditoriaPage() {
 
   // Clases de input/select reutilizables
   const selectCls =
-    'w-full bg-surface-container-low border border-outline-variant/40 rounded-lg pl-10 pr-4 py-2 text-body-sm font-montserrat focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer';
+    'w-full bg-surface-container-low border border-outline-variant/40 rounded-lg pl-10 pr-4 py-2 text-body-sm font-montserrat focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer';
   const dateCls =
-    'w-full bg-surface-container-low border border-outline-variant/40 rounded-lg pl-10 pr-3 py-2 text-body-sm font-montserrat focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all';
+    'w-full bg-surface-container-low border border-outline-variant/40 rounded-lg pl-10 pr-3 py-2 text-body-sm font-montserrat focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all';
 
   return (
     <div className="space-y-lg animate-fade-in-up">
@@ -283,7 +283,7 @@ export default function AuditoriaPage() {
       </div>
 
       {/* Filtros */}
-      <div className="bg-surface-container-lowest rounded-xl p-md border border-outline-variant/10 shadow-sm space-y-md">
+      <div className="bg-surface-container-lowest rounded-xl p-md border border-outline-variant/10 shadow-xs space-y-md">
 
         {/* Fila 1: Módulo | Acción | Resultado */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-md">
@@ -408,7 +408,7 @@ export default function AuditoriaPage() {
                 value={usuarioInput}
                 onChange={(e) => setUsuarioInput(e.target.value)}
                 placeholder="Buscar por usuario (nombre, cédula...)"
-                className="w-full bg-surface-container-low border border-outline-variant/40 rounded-lg pl-10 pr-8 py-2 text-body-sm font-montserrat focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                className="w-full bg-surface-container-low border border-outline-variant/40 rounded-lg pl-10 pr-8 py-2 text-body-sm font-montserrat focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
               />
               {usuarioInput && (
                 <button
@@ -454,7 +454,7 @@ export default function AuditoriaPage() {
       </div>
 
       {/* Tabla de Logs */}
-      <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/10 shadow-sm overflow-hidden">
+      <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/10 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           {isLoading ? (
             <div className="p-xl flex flex-col items-center justify-center space-y-md">
@@ -522,7 +522,7 @@ export default function AuditoriaPage() {
                     <td className="py-md px-lg">
                       {log.statusCode ? (
                         <span
-                          className={`font-mono text-xs font-bold px-2 py-0.5 rounded ${log.statusCode >= 400
+                          className={`font-mono text-xs font-bold px-2 py-0.5 rounded-sm ${log.statusCode >= 400
                             ? 'bg-error-container/20 text-error'
                             : 'bg-primary/10 text-primary'
                             }`}

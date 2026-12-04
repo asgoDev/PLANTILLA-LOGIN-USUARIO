@@ -15,7 +15,7 @@ import Icon from '../../../components/ui/Icon';
 export default function StatCard({ label, value, icon, trend, colorClass = '' }) {
   return (
     <div
-      className="bg-surface-container-lowest p-lg rounded-xl shadow-sm border border-outline-variant/10 
+      className="bg-surface-container-lowest p-lg rounded-xl shadow-xs border border-outline-variant/10 
                  flex flex-col justify-between group hover:shadow-md transition-shadow h-32"
     >
       <div className="flex justify-between items-start">

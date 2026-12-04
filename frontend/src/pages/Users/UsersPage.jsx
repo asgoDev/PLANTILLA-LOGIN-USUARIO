@@ -223,7 +223,7 @@ export default function UsersPage() {
           <Button
             onClick={() => navigate('/usuarios/nuevo')}
             icon={<Icon name="person_add" size="20px" />}
-            className="shadow-sm active:scale-95 transition-all self-start md:self-auto"
+            className="shadow-xs active:scale-95 transition-all self-start md:self-auto"
           >
             Nuevo Usuario
           </Button>
@@ -231,7 +231,7 @@ export default function UsersPage() {
       </div>
 
       {/* Tarjeta de Filtros y Búsqueda */}
-      <div className="bg-surface-container-lowest rounded-xl p-md border border-outline-variant/10 shadow-sm space-y-md">
+      <div className="bg-surface-container-lowest rounded-xl p-md border border-outline-variant/10 shadow-xs space-y-md">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-md">
           {/* Búsqueda */}
           <div className="relative">
@@ -243,7 +243,7 @@ export default function UsersPage() {
               placeholder="Buscar por nombre, cédula o correo..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-surface-container-low border border-outline-variant/40 rounded-lg pl-10 pr-4 py-2 text-body-sm font-montserrat focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+              className="w-full bg-surface-container-low border border-outline-variant/40 rounded-lg pl-10 pr-4 py-2 text-body-sm font-montserrat focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
             />
           </div>
 
@@ -258,7 +258,7 @@ export default function UsersPage() {
                 setRoleFilter(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full bg-surface-container-low border border-outline-variant/40 rounded-lg pl-10 pr-4 py-2 text-body-sm font-montserrat focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer"
+              className="w-full bg-surface-container-low border border-outline-variant/40 rounded-lg pl-10 pr-4 py-2 text-body-sm font-montserrat focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer"
             >
               <option value="">Todos los Roles</option>
               <option value="admin">Administrador</option>
@@ -280,7 +280,7 @@ export default function UsersPage() {
                 setEstadoFilter(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full bg-surface-container-low border border-outline-variant/40 rounded-lg pl-10 pr-4 py-2 text-body-sm font-montserrat focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer"
+              className="w-full bg-surface-container-low border border-outline-variant/40 rounded-lg pl-10 pr-4 py-2 text-body-sm font-montserrat focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer"
             >
               <option value="">Todos los Estados</option>
               <option value="activo">Activos</option>
@@ -294,7 +294,7 @@ export default function UsersPage() {
       </div>
 
       {/* Tabla de Resultados */}
-      <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/10 shadow-sm overflow-hidden">
+      <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/10 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           {isLoading ? (
             <div className="p-xl flex flex-col items-center justify-center space-y-md">

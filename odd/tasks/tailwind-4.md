@@ -1,7 +1,7 @@
 # Migración a Tailwind 4
 
 > Objetivo: pasar de `tailwindcss@3.4.17` a la versión actual sin cambiar la identidad visual de los ocho temas.
-> Estado: **T1 cerrada** (commit `9606693` en `main`) y **T2 cerrada** en la rama `refactor/tailwind-fase-1`, ambas el 2026-12-04. T3–T4 sin ejecutar. Falta el recorrido visual de los ocho temas, que es tuyo.
+> Estado: **T1 y T2 cerradas** (`9606693`, `42cda17` en `main`) y **T3 cerrada** en la rama `refactor/tailwind-fase-2`, todo el 2026-12-04. Queda **T4**, que es tu recorrido visual de los ocho temas.
 > Base de la medición: `frontend/` en `c920944` (branch `fix/temas-y-limpieza`). Todo dato de aquí se midió leyendo el código, no la documentación.
 
 ## Specs
@@ -66,7 +66,7 @@ Además, `--color-primary` ya es literalmente el namespace `@theme` de v4: si no
 |---|---|---|---|---|
 | T1 | **Fase 0 — preparación sin cambio visual**: borrar las clases muertas, `flex-shrink-0`→`shrink-0` (6), y saldar los selectores de matrix | S4, S2 | inline, `main` | hecho (regla A borrada por muerta; regla B diferida a T3) |
 | T2 | **Fase 1 — sacar `withOpacity()`**: los 47 colores pasan a `rgb(var(--color-x) / <alpha-value>)` estático; sigue en v3; verificación visual de los 8 temas | S1, S5 | rama propia | hecho en `refactor/tailwind-fase-1` |
-| T3 | **Fase 2 — salto a v4**: `@import "tailwindcss"`, tokens a `@theme inline` renombrados (`--tpl-*`), `@tailwindcss/vite`, fuera `tailwind.config.js` y `postcss.config.js`, aplicar los renombres de S2 | S2, S6 | rama propia, ejecuta después de T2 | pendiente |
+| T3 | **Fase 2 — salto a v4**: `@import "tailwindcss"`, tokens a `@theme inline` renombrados (`--tpl-*`), `@tailwindcss/vite`, fuera `tailwind.config.js` y `postcss.config.js`, aplicar los renombres de S2 | S2, S6 | rama propia, ejecuta después de T2 | hecho en `refactor/tailwind-fase-2` |
 | T4 | **Fase 3 — verificación**: 8 temas × login, dashboard, usuarios, auditoría, perfil y modales; contraste ≥4,5:1; `pnpm build`; revisión de `space-y` y `divide-y` | S3 | inline | pendiente |
 
 Secuencia: T1 y T2 pueden ir juntas en una rama (T2 depende de que T1 no toque las mismas líneas). T3 es su propia rama y no se mezcla con nada más: si algo se ve distinto, tiene que ser atribuible a v4.
@@ -160,6 +160,26 @@ Rama `refactor/tailwind-fase-1`, un archivo: `frontend/tailwind.config.js`. Sigu
 
 ---
 
+## Detalle de ejecución — T3 (Fase 2: salto a v4)
+
+Rama `refactor/tailwind-fase-2`: 19 archivos. `tailwindcss 4.3.5` + `@tailwindcss/vite 4.3.5` instalados; `postcss` y `autoprefixer` **retirados** (el plugin de Vite los absorbe: el build pasa sin `postcss.config.js`).
+
+**Qué se hizo.** `@import "tailwindcss"` en lugar de las tres directivas; `@theme inline` con los 47 `--color-x: rgb(var(--tpl-x))`, los 9 `--spacing-*`, los 11 `--font-*` y los 10 `--text-*` con `--line-height`/`--letter-spacing`/`--font-weight`; las 376 declaraciones de los ocho bloques pasaron a `--tpl-*`; fuera `tailwind.config.js` y `postcss.config.js`; renombres de S2 aplicados con los conteos medidos (`shadow-sm`→`shadow-xs` 15, `outline-none`→`outline-hidden` 13, `backdrop-blur-sm`→`backdrop-blur-xs` 8, `bg-gradient-to-`→`bg-linear-to-` 2, un `rounded` desnudo→`rounded-sm`). Los `divide-y` ya tenían color y no hubo que tocarlos.
+
+**Donde v4 obligó a decidir.**
+
+1. **`@theme inline` no emite los `--color-*` como variables.** `src/main.jsx` tenía 7 `style` inline del Toaster con `rgb(var(--color-*))`: se habrían convertido en `rgb(rgb(...))` inválido. Pasaron a `--tpl-*`. Esto no estaba en el enunciado del plan y es el motivo por el que conviene revisar el Toaster en los ocho temas.
+2. **`borderRadius` no se declara**: `--radius-sm/lg/xl` de v4 coinciden con los valores de la config borrada. Sólo cambia `rounded-full` (infinito de v4), equivalente en píldoras y círculos.
+3. **Compatibilidad base**, tal como recomienda la guía oficial: `border-color: var(--color-gray-200, currentColor)` global (preserva el default de v3 para cualquier borde sin color) y `cursor: pointer` en botones (v4 usa `cursor: default`). Sin `@custom-variant dark`: hay **0** usos de `dark:`.
+4. **Degradados**: v4 interpola en `oklab` bajo `@supports`, v3 lo hacía en sRGB. Los dos `bg-linear-to-*` (Dashboard y Login) pueden verse levemente distintos: **entra en T4**.
+5. **`space-y-*` (44) y `divide-y` (2)** cambian al selector `> :not(:last-child)` con `margin-block`: es S3 y se revisa en T4.
+
+**Verificación.** `pnpm build` exit 0 (268 módulos, 4,71 s). Greps de cierre: 47 `--color-*` (todas dentro de `@theme inline`), 376 `--tpl-*` (8 bloques × 47, conjuntos idénticos), 0 residuos de `shadow-sm`/`outline-none`/`backdrop-blur-sm`/`bg-gradient-to-`, configs de v3 ausentes. En `dist`: `.bg-primary`, `.text-on-surface`, `.space-y-lg`, `.shadow-xs`, `.rounded-sm`, `.bg-linear-to-r`, `.bg-background` (clase de `index.html`) y las cuatro clases `animate-*` propias. El CSS emitido pasó de 51,6 kB a 66,05 kB; el aumento es del framework (`@property`, preflight y defaults de v4), no de tokens propios.
+
+**Pendiente: T4.** Es la única verificación real que queda y es visual: ocho temas × login, dashboard, usuarios, auditoría, perfil y modales, con atención a degradados, `space-y-*`, `divide-y`, el Toaster y el tema matrix.
+
+---
+
 ## Cómo retomar en una sesión nueva
 
 1. Mergear `fix/temas-y-limpieza` a `main` y crear la rama de T1 desde ahí.
@@ -183,6 +203,8 @@ Rama `refactor/tailwind-fase-1`, un archivo: `frontend/tailwind.config.js`. Sigu
 > Cerrar T1 ya: borrar la regla muerta y diferir la B a T3
 
 Aplicada: regla A eliminada de `index.css`, regla B conservada con su medición anotada, T1 cerrada en el commit `9606693`.
+
+**L8 (ejecución de T3, 2026-12-04, rama `refactor/tailwind-fase-2`):** v4 instalado, CSS-first con `@theme inline`, 376 tokens a `--tpl-*`, configs de v3 borradas, `postcss`/`autoprefixer` retirados y renombres de S2 aplicados. `pnpm build` exit 0. Hallazgo no previsto: `@theme inline` no emite los `--color-*`, así que los `style` inline del Toaster en `main.jsx` hubo que pasarlos a `--tpl-*`. Queda T4 (verificación visual de los ocho temas).
 
 **L7 (ejecución de T2, 2026-12-04):** helper borrado y 47 colores a `'rgb(var(--color-x) / <alpha-value>)'`. Verificado por diferencia de CSS compilado normalizado: 0 líneas. Sigue en v3. No se tocaron los valores de los tokens.
 

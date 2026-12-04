@@ -326,7 +326,7 @@ export default function ProfilePage() {
       </div>
 
       {/* ── Hero Profile Card ── */}
-      <div className="relative bg-surface-container-lowest rounded-2xl border border-outline-variant/30 overflow-hidden shadow-sm">
+      <div className="relative bg-surface-container-lowest rounded-2xl border border-outline-variant/30 overflow-hidden shadow-xs">
         {/* Banner gradient desactivado — activar agregando <ProfileBanner /> cuando se desee */}
 
         {/* Contenedor del Avatar y Datos Rápidos */}
@@ -422,7 +422,7 @@ export default function ProfilePage() {
       </div>
 
       {/* ── Formulario de Edición de Perfil ── */}
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-0 shadow-sm rounded-2xl overflow-hidden">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-0 shadow-xs rounded-2xl overflow-hidden">
         {/* ── Sección 1: Datos Personales ── */}
         <div className="bg-surface-container-lowest rounded-t-2xl border border-outline-variant/20 overflow-hidden">
           <div className="px-lg py-md border-b border-outline-variant/15 flex items-center justify-between">
@@ -669,7 +669,7 @@ export default function ProfilePage() {
       {/* ── Formulario de Cambio de Contraseña ── */}
       <form
         onSubmit={handleSubmitPwd(onSubmitPassword)}
-        className="space-y-0 shadow-sm rounded-2xl overflow-hidden bg-surface-container-lowest border border-outline-variant/20"
+        className="space-y-0 shadow-xs rounded-2xl overflow-hidden bg-surface-container-lowest border border-outline-variant/20"
       >
         <div className="px-lg py-md border-b border-outline-variant/15 flex items-center justify-between">
           <div className="flex items-center gap-sm">
@@ -778,7 +778,7 @@ export default function ProfilePage() {
 
       {/* ── Modal de Logout con Countdown de 5 Segundos ── */}
       {showLogoutModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-md bg-black/60 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-md bg-black/60 backdrop-blur-xs">
           <div
             className="w-full max-w-md bg-surface-container-lowest rounded-3xl p-xl shadow-2xl border border-outline-variant/30 text-center space-y-lg font-montserrat"
             onClick={(e) => e.stopPropagation()}
