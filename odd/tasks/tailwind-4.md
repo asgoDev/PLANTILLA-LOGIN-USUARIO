@@ -1,7 +1,7 @@
 # Migración a Tailwind 4
 
 > Objetivo: pasar de `tailwindcss@3.4.17` a la versión actual sin cambiar la identidad visual de los ocho temas.
-> Estado: **T1 cerrada el 2026-12-04** sobre `main` (la rama `fix/temas-y-limpieza` ya estaba integrada). T2–T4 sin ejecutar. Falta sólo tu recorrido visual de los ocho temas.
+> Estado: **T1 cerrada** (commit `9606693` en `main`) y **T2 cerrada** en la rama `refactor/tailwind-fase-1`, ambas el 2026-12-04. T3–T4 sin ejecutar. Falta el recorrido visual de los ocho temas, que es tuyo.
 > Base de la medición: `frontend/` en `c920944` (branch `fix/temas-y-limpieza`). Todo dato de aquí se midió leyendo el código, no la documentación.
 
 ## Specs
@@ -65,7 +65,7 @@ Además, `--color-primary` ya es literalmente el namespace `@theme` de v4: si no
 | ID | Tarea | Specs | Ruta | Commit |
 |---|---|---|---|---|
 | T1 | **Fase 0 — preparación sin cambio visual**: borrar las clases muertas, `flex-shrink-0`→`shrink-0` (6), y saldar los selectores de matrix | S4, S2 | inline, `main` | hecho (regla A borrada por muerta; regla B diferida a T3) |
-| T2 | **Fase 1 — sacar `withOpacity()`**: los 47 colores pasan a `rgb(var(--color-x) / <alpha-value>)` estático; sigue en v3; verificación visual de los 8 temas | S1, S5 | rama propia | pendiente |
+| T2 | **Fase 1 — sacar `withOpacity()`**: los 47 colores pasan a `rgb(var(--color-x) / <alpha-value>)` estático; sigue en v3; verificación visual de los 8 temas | S1, S5 | rama propia | hecho en `refactor/tailwind-fase-1` |
 | T3 | **Fase 2 — salto a v4**: `@import "tailwindcss"`, tokens a `@theme inline` renombrados (`--tpl-*`), `@tailwindcss/vite`, fuera `tailwind.config.js` y `postcss.config.js`, aplicar los renombres de S2 | S2, S6 | rama propia, ejecuta después de T2 | pendiente |
 | T4 | **Fase 3 — verificación**: 8 temas × login, dashboard, usuarios, auditoría, perfil y modales; contraste ≥4,5:1; `pnpm build`; revisión de `space-y` y `divide-y` | S3 | inline | pendiente |
 
@@ -144,6 +144,22 @@ En `frontend/src/index.css` (las líneas del plan, 682/688, están desfasadas; h
 
 ---
 
+## Detalle de ejecución — T2 (Fase 1: sacar `withOpacity()`)
+
+Rama `refactor/tailwind-fase-1`, un archivo: `frontend/tailwind.config.js`. Sigue en **v3**: no se toca la dependencia ni el CSS.
+
+**Qué se hizo.** Se borró el helper `withOpacity()` y los 47 colores pasaron de `withOpacity('--color-x')` a la cadena estática `'rgb(var(--color-x) / <alpha-value>)'`. Cero funciones JS en el bloque `colors`, que es justo lo que `@theme` de v4 necesita para poder volcarlos a CSS.
+
+**Por qué `<alpha-value>` y no un literal.** v3 llama la color-función con `opacityValue` y emite `rgb(var(--color-x) / var(--tw-bg-opacity, 1))` cuando no hay modificador, y `rgb(var(--color-x) / .3)` cuando lo hay. La forma estática con `<alpha-value>` reproduce exactamente los dos casos, pero sin la variable `--tw-*-opacity`. Antes de cambiar se verificó que **nadie usa utilidades `*-opacity-*`** (0 usos), que es la única cosa que esa variable habilitaba.
+
+**Verificación (diferencial, no visual).** Se compiló el CSS con el código anterior y se guardó como referencia; luego se compiló el nuevo y se compararon los dos conjuntos de declaraciones con esta normalización: `var(--tw-<utilidad>-opacity, 1)` → `1` y ` / 1)` → `)`. Resultado: **0 líneas de diferencia** tras ordenar y dividir por `;`. Tamaño 51.634 → 51.654 bytes (la diferencia son los nombres de variable que ya no se emiten).
+
+**Comprobaciones puntuales.** Sin modificador se emite `rgb(var(--color-primary) / 1)`; con modificador, `rgb(var(--color-outline-variant) / .1|.15|.2|.3)`. Queda **una** referencia a `--tw-bg-opacity` en el CSS, y es de `amber-500` de la **paleta por defecto** de Tailwind, no de un token propio: queda igual que antes y v4 la maneja nativa.
+
+**Pendiente.** `pnpm build` OK, pero la paridad de los ocho temas sigue siendo visual y manual: los valores RGB de los tokens no los toqué, sólo cambió la forma en que la config los entrega.
+
+---
+
 ## Cómo retomar en una sesión nueva
 
 1. Mergear `fix/temas-y-limpieza` a `main` y crear la rama de T1 desde ahí.
@@ -166,6 +182,8 @@ En `frontend/src/index.css` (las líneas del plan, 682/688, están desfasadas; h
 
 > Cerrar T1 ya: borrar la regla muerta y diferir la B a T3
 
-Aplicada: regla A eliminada de `index.css`, regla B conservada con su medición anotada, T1 cerrada y commit propuesto abajo.
+Aplicada: regla A eliminada de `index.css`, regla B conservada con su medición anotada, T1 cerrada en el commit `9606693`.
+
+**L7 (ejecución de T2, 2026-12-04):** helper borrado y 47 colores a `'rgb(var(--color-x) / <alpha-value>)'`. Verificado por diferencia de CSS compilado normalizado: 0 líneas. Sigue en v3. No se tocaron los valores de los tokens.
 
 **L4 (por qué no se hace ahora):** el proyecto no tiene runner de tests de UI ni CI, así que la verificación de las cuatro fases es visual y manual. Eso hace que el salto a v4 sea caro de validar y barato de romper: conviene tener las ocho paletas completas y el terreno limpio (T1, T2) antes de intentarlo.
