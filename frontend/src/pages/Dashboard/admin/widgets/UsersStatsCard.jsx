@@ -17,7 +17,7 @@ export default function UsersStatsCard({ data, isLoading }) {
         value={isLoading ? '—' : data?.usersCount}
         icon="group"
         trend="Total en el sistema"
-        colorClass="text-primary bg-primary-container/10 group-hover:bg-primary-container group-hover:text-white"
+        colorClass="text-primary bg-primary-container/10 group-hover:bg-primary-container group-hover:text-on-primary-container"
       />
       <StatCard
         label="Usuarios activos"

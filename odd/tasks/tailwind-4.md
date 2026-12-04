@@ -1,7 +1,7 @@
 # Migración a Tailwind 4
 
 > Objetivo: pasar de `tailwindcss@3.4.17` a la versión actual sin cambiar la identidad visual de los ocho temas.
-> Estado: **T1, T2 y T3 cerradas** (`9606693`, `42cda17` en `main`; `f6980b9` en `refactor/tailwind-fase-2`), 2026-12-04. **T4 en curso**: contraste medido y parcialmente corregido; falta tu recorrido visual de los ocho temas y decidir los riesgos R-35..R-37.
+> Estado: **T1, T2 y T3 cerradas** (`9606693`, `42cda17` en `main`; `f6980b9`, `cc611b4` en `refactor/tailwind-fase-2`), 2026-12-04. **T4 en curso**: contraste medido, R-35..R-37 cerrados; quedan R-38 y R-39 (paleta de `outline` y de las superficies altas) y tu recorrido visual de los ocho temas.
 > Base de la medición: `frontend/` en `c920944` (branch `fix/temas-y-limpieza`). Todo dato de aquí se midió leyendo el código, no la documentación.
 
 ## Specs
@@ -67,7 +67,7 @@ Además, `--color-primary` ya es literalmente el namespace `@theme` de v4: si no
 | T1 | **Fase 0 — preparación sin cambio visual**: borrar las clases muertas, `flex-shrink-0`→`shrink-0` (6), y saldar los selectores de matrix | S4, S2 | inline, `main` | hecho (regla A borrada por muerta; regla B diferida a T3) |
 | T2 | **Fase 1 — sacar `withOpacity()`**: los 47 colores pasan a `rgb(var(--color-x) / <alpha-value>)` estático; sigue en v3; verificación visual de los 8 temas | S1, S5 | rama propia | hecho en `refactor/tailwind-fase-1` |
 | T3 | **Fase 2 — salto a v4**: `@import "tailwindcss"`, tokens a `@theme inline` renombrados (`--tpl-*`), `@tailwindcss/vite`, fuera `tailwind.config.js` y `postcss.config.js`, aplicar los renombres de S2 | S2, S6 | rama propia, ejecuta después de T2 | hecho en `refactor/tailwind-fase-2` |
-| T4 | **Fase 3 — verificación**: 8 temas × login, dashboard, usuarios, auditoría, perfil y modales; contraste ≥4,5:1; `pnpm build`; revisión de `space-y` y `divide-y` | S3 | inline | parcial: contraste medido y 4 fallos de paleta abiertos (R-35..R-37) |
+| T4 | **Fase 3 — verificación**: 8 temas × login, dashboard, usuarios, auditoría, perfil y modales; contraste ≥4,5:1; `pnpm build`; revisión de `space-y` y `divide-y` | S3 | inline | parcial: R-35..R-37 cerrados; R-38/R-39 abiertos |
 
 Secuencia: T1 y T2 pueden ir juntas en una rama (T2 depende de que T1 no toque las mismas líneas). T3 es su propia rama y no se mezcla con nada más: si algo se ve distinto, tiene que ser atribuible a v4.
 
@@ -192,13 +192,30 @@ Rama `refactor/tailwind-fase-2`: 19 archivos. `tailwindcss 4.3.5` + `@tailwindcs
 | `AuditStatsCard.jsx:19` | `group-hover:text-white` → `text-on-tertiary` | dark 1,73→9,32 · matrix 1,28→15,33 |
 | `QuickActions.jsx:48` | `group-hover:text-white` → `text-on-primary` | dark 1,75→9,44 · matrix 1,37→14,40 |
 
-**No corregido a propósito:** `UsersStatsCard.jsx:20` conserva `text-white` sobre `bg-primary-container`. Cambiarlo a `text-on-primary-container` **empeoraría** el resultado (pasaría de 2 a 4 temas fallando), porque el problema está en el token, no en la clase: ver R-37.
+**Corregido en segundo paso (paleta de R-35..R-37, 8 tokens, tono y saturación preservados)**: se ajustó la luminosidad del token que cerraba cada par, eligiendo entre mover el `on-*` o mover la base **la opción que no introducía ningún fallo nuevo** en los 8 temas. Los 8 pares quedaron entre 4,55 y 4,61.
 
-### Riesgos nuevos (preexistentes, detectados en T4)
+| Tema | Token ajustado | Valor anterior | Valor nuevo | Par |
+|---|---|---|---|---|
+| `midnight` | `secondary` (base) | 129 140 248 | 86 101 246 | 2,98 → 4,58 |
+| `midnight` | `on-tertiary` | 255 255 255 | 76 76 76 | 1,86 → 4,61 |
+| `midnight` | `on-error` | 255 255 255 | 51 51 51 | 2,77 → 4,57 |
+| `matrix` | `on-error` | 255 255 255 | 33 33 33 | 3,52 → 4,57 |
+| `ocean` | `primary-container` (base) | 48 128 224 | 32 113 211 | 3,78 → 4,58 |
+| `red` | `primary-container` (base) | 220 54 46 | 219 50 42 | 4,45 → 4,55 |
+| `rose` | `primary-container` (base) | 206 63 109 | 204 55 103 | 4,31 → 4,56 |
+| `slate` | `primary-container` (base) | 104 122 155 | 97 115 147 | 4,12 → 4,55 |
 
-- **R-35 — tema `midnight`, contraste insuficiente**: `on-secondary/secondary` 2,98:1, `on-tertiary/tertiary` 1,86:1 y `on-error/error` 2,77:1. Afecta los hovers de las dos tarjetas del dashboard y el botón destructivo. Corregir exige decidir valores de paleta.
-- **R-36 — tema `matrix`, botón destructivo**: `on-error/error` 3,52:1. Mismo caso: es un valor de token.
-- **R-37 — `primary-container` en cuatro temas**: `on-primary-container/primary-container` da ocean 3,78, red 4,45, rose 4,31 y slate 4,12; con blanco, ocean 3,97 y slate 4,33. Afecta las iniciales del `Avatar` y el hover de `UsersStatsCard`. Ni el token ni el blanco alcanzan 4,5:1 en esos temas.
+**Efecto visual que hay que mirar en T4**: en `midnight` y `matrix` el texto de `on-tertiary` y `on-error` pasa de blanco a gris oscuro, porque sus bases son claras (teal 400 y rojos claros). Oscurecer la base habría destruido la identidad neón de esos temas.
+
+**Último `text-white` eliminado**: al oscurecer `primary-container`, `white/primary-container` pasó a 4,66–4,87 y `on-primary-container/primary-container` a 4,55–4,58, así que `UsersStatsCard.jsx:20` ya puede usar el token. Ya no queda ningún `text-white` en `src/`.
+
+### Riesgos de contraste: estado
+
+- **R-35 — `midnight`, contraste insuficiente: CERRADO** con los tres tokens de la tabla (`secondary`, `on-tertiary`, `on-error`).
+- **R-36 — `matrix`, botón destructivo: CERRADO** con `on-error` 33 33 33 (3,52 → 4,57).
+- **R-37 — `primary-container` en cuatro temas: CERRADO** oscureciendo la base en ocean, red, rose y slate; el `on-*` ya alcanza 4,55–4,58 y además el blanco también pasa.
+- **R-38 — `outline` como texto, abierto (8 temas)**: `text-outline`/`placeholder:text-outline` va de 3,46 a 4,47 contra las superficies. Es el par que falla en **todos** los temas, incluido `default` (3,46–4,47). No se tocó porque `outline` también se usa como color de bordes y de íconos: oscurecerlo cambia el peso visual de todo el tema.
+- **R-39 — textos sobre superficies altas, abierto**: `error/surface-container-high` en dark (3,32) y midnight (3,74), `primary/surface-container-high` en dark (4,33), `tertiary/surface-container-high` en dark (4,38), `on-surface-variant/surface-container-high` en midnight (4,04) y `primary/surface-variant` en ocean (4,36). Mismo dilema: el arreglo correcto es mover el token de superficie, no el de texto.
 
 **Pares descartados como teóricos**: `on-tertiary/tertiary` y `on-secondary/secondary` no se renderizan como texto sobre fondo sólido en ninguna pantalla; todos sus usos reales son `*-container`.
 
@@ -237,5 +254,7 @@ Aplicada: regla A eliminada de `index.css`, regla B conservada con su medición 
 **L9 (T4 parcial, 2026-12-04):** la verificación de contraste se hizo con un script de una corrida sobre los tokens de `index.css` cruzado con el uso real en JSX. No pasó: 4 fallos de paleta abiertos como R-35 (midnight: secondary 2,98, tertiary 1,86, error 2,77), R-36 (matrix: error 3,52) y R-37 (primary-container en ocean/red/rose/slate, 3,78 a 4,45). Se corrigieron 3 `text-white` hardcodeados que fallaban en dark y matrix. **Decisión del humano: sólo el swap de tokens; la paleta queda como deuda.**
 
 **L10 (frontera de entrega, 2026-12-04):** la rama `refactor/tailwind-fase-2` acumula 1.281 líneas propias en 3 commits, por encima del slice de ~400 líneas. No se parte porque T3 es todo o nada a nivel build (los nombres de v4 no existen en v3) y T1/T2 ya están en `main`. Al publicar, la forma elegida es una sola PR con el rango completo, no slices encadenados.
+
+**L11 (corrección de paleta, 2026-12-04):** el humano pidió continuar con las correcciones. Se ajustaron 8 tokens (sólo luminosidad, tono y saturación preservados) eligiendo en cada caso entre mover el `on-*` o mover la base la opción que no introducía fallos nuevos; los 8 pares objetivo quedaron entre 4,55 y 4,61. Se eliminó el último `text-white` de `src/`. R-35, R-36 y R-37 cerrados. Abiertos: **R-38** (`outline` como texto, 3,46–4,47 en los ocho temas) y **R-39** (textos sobre `surface-container-high`/`surface-variant` en dark, midnight y ocean), ambos porque el token afectado también pinta bordes o superficies y la decisión es de diseño.
 
 **L4 (por qué no se hace ahora):** el proyecto no tiene runner de tests de UI ni CI, así que la verificación de las cuatro fases es visual y manual. Eso hace que el salto a v4 sea caro de validar y barato de romper: conviene tener las ocho paletas completas y el terreno limpio (T1, T2) antes de intentarlo.
