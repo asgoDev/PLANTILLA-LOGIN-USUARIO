@@ -214,8 +214,18 @@ Rama `refactor/tailwind-fase-2`: 19 archivos. `tailwindcss 4.3.5` + `@tailwindcs
 - **R-35 — `midnight`, contraste insuficiente: CERRADO** con los tres tokens de la tabla (`secondary`, `on-tertiary`, `on-error`).
 - **R-36 — `matrix`, botón destructivo: CERRADO** con `on-error` 33 33 33 (3,52 → 4,57).
 - **R-37 — `primary-container` en cuatro temas: CERRADO** oscureciendo la base en ocean, red, rose y slate; el `on-*` ya alcanza 4,55–4,58 y además el blanco también pasa.
-- **R-38 — `outline` como texto, abierto (8 temas)**: `text-outline`/`placeholder:text-outline` va de 3,46 a 4,47 contra las superficies. Es el par que falla en **todos** los temas, incluido `default` (3,46–4,47). No se tocó porque `outline` también se usa como color de bordes y de íconos: oscurecerlo cambia el peso visual de todo el tema.
-- **R-39 — textos sobre superficies altas, abierto**: `error/surface-container-high` en dark (3,32) y midnight (3,74), `primary/surface-container-high` en dark (4,33), `tertiary/surface-container-high` en dark (4,38), `on-surface-variant/surface-container-high` en midnight (4,04) y `primary/surface-variant` en ocean (4,36). Mismo dilema: el arreglo correcto es mover el token de superficie, no el de texto.
+- **R-38 — `outline` como texto, ABIERTO (7 de 8 temas)**: contra `surface-container-low`, que es el fondo real de los inputs donde viven `placeholder:text-outline` y los íconos de `text-outline`, falla en default 4,06, red 4,06, rose 4,05, ocean 4,08, slate 4,00, matrix 3,98 y midnight 3,75; **`dark` pasa con 5,71**. Es una brecha chica: el valor necesario, con el tono intacto, se aparta 3 a 16 unidades —
+
+  | Tema | Actual | Necesario |
+  |---|---|---|
+  | default, red | 111 122 112 | 104 114 105 |
+  | matrix | 0 130 40 | 0 141 43 |
+  | midnight | 100 116 139 | 113 130 153 |
+  | ocean, slate | 115/116 119/120 127/128 | 108 111 119 |
+  | rose | 132 115 119 | 123 107 111 |
+
+  **La tensión**: `border-outline` se usa 5 veces como color de borde (3 archivos), y en matrix y midnight el ajuste **aclara** el token, así que los bordes quedarían más claros.
+- **R-39 — superficies altas: LATENTE, no es un defecto actual.** `bg-surface-container-high` y `bg-surface-variant` tienen **cero usos** en todo `src/`, así que ninguno de sus pares se renderiza hoy. Si alguna vez se usan, fallan: `error/surface-container-high` dark 3,32 y midnight 3,74, `primary/surface-container-high` dark 4,33, `tertiary/surface-container-high` dark 4,38, `on-surface-variant/surface-container-high` midnight 4,04 y `primary/surface-variant` ocean 4,36. Se deja como compuerta documentada, no como trabajo pendiente.
 
 **Pares descartados como teóricos**: `on-tertiary/tertiary` y `on-secondary/secondary` no se renderizan como texto sobre fondo sólido en ninguna pantalla; todos sus usos reales son `*-container`.
 
