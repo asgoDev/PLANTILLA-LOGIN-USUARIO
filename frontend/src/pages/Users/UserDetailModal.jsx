@@ -4,6 +4,7 @@ import Avatar from '../../components/ui/Avatar';
 import DetailRow from '../../components/ui/DetailRow';
 import ModalShell from '../../components/ui/ModalShell';
 import { useModalStore } from '../../stores/modalStore';
+import { formatearFechaCorta } from '../../utils/formato';
 
 /**
  * Modal de detalle de un usuario.
@@ -31,15 +32,6 @@ export default function UserDetailModal({
   const fullName = `${user.nombre} ${user.apellido}`;
   const isActivo = user.estado === 'activo';
   const isSelf = user.id === currentUserId;
-
-  const formatFecha = (fechaStr) => {
-    if (!fechaStr) return '—';
-    return new Date(fechaStr).toLocaleDateString('es-VE', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
-  };
 
   return (
     <ModalShell maxWidth="max-w-lg">
@@ -99,7 +91,7 @@ export default function UserDetailModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-xs text-body-sm">
             <DetailRow label="Cédula" value={user.cedula || '—'} />
             <DetailRow label="Teléfono" value={user.telefono || '—'} />
-            <DetailRow label="Fecha de Nacimiento" value={formatFecha(user.fechaNacimiento)} />
+            <DetailRow label="Fecha de Nacimiento" value={formatearFechaCorta(user.fechaNacimiento)} />
             <DetailRow label="Rol" value={user.role || '—'} />
           </div>
           {user.direccion && (
@@ -117,8 +109,8 @@ export default function UserDetailModal({
             Actividad
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-xs text-body-sm">
-            <DetailRow label="Creado el" value={formatFecha(user.createdAt)} />
-            <DetailRow label="Última actualización" value={formatFecha(user.updatedAt)} />
+            <DetailRow label="Creado el" value={formatearFechaCorta(user.createdAt)} />
+            <DetailRow label="Última actualización" value={formatearFechaCorta(user.updatedAt)} />
           </div>
         </section>
       </div>

@@ -1,7 +1,9 @@
 import Icon from '../../components/ui/Icon';
+import Badge from '../../components/ui/Badge';
 import DetailRow from '../../components/ui/DetailRow';
 import ModalShell from '../../components/ui/ModalShell';
 import { useModalStore } from '../../stores/modalStore';
+import { formatearFechaHora } from '../../utils/formato';
 
 const ETIQUETAS_ORIGEN = {
   self: 'Cambio propio',
@@ -61,18 +63,6 @@ export default function AuditoriaDetailModal({ log }) {
 
   const isExitoso = log.resultado === 'EXITOSO';
 
-  const formatFecha = (fechaStr) => {
-    if (!fechaStr) return '—';
-    return new Date(fechaStr).toLocaleString('es-VE', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
-  };
-
   const getUserLabel = (logItem) => {
     const userObj = logItem.usuario || logItem.usuario_id;
     if (userObj && typeof userObj === 'object') {
@@ -102,23 +92,26 @@ export default function AuditoriaDetailModal({ log }) {
       <div className="flex items-start justify-between gap-md p-lg border-b border-outline-variant/15">
         <div className="flex flex-wrap items-center gap-sm">
           {/* Badge resultado */}
-          <span
-            className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold border ${isExitoso
+          <Badge
+            variante="md"
+            conGap
+            className={`border ${isExitoso
               ? 'bg-primary/10 text-primary border-primary/20'
               : 'bg-error-container/30 text-error border-error-container/40'
               }`}
           >
             <span className={`w-1.5 h-1.5 rounded-full ${isExitoso ? 'bg-primary' : 'bg-error'}`} />
             {log.resultado}
-          </span>
+          </Badge>
 
           {/* Badge acción */}
-          <span
-            className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border ${accionColors[log.accion] || 'bg-surface-container text-on-surface border-outline-variant/20'
+          <Badge
+            variante="md"
+            className={`border ${accionColors[log.accion] || 'bg-surface-container text-on-surface border-outline-variant/20'
               }`}
           >
             {log.accion}
-          </span>
+          </Badge>
 
           {/* StatusCode */}
           <span
@@ -146,7 +139,7 @@ export default function AuditoriaDetailModal({ log }) {
         {/* Fecha */}
         <p className="text-label-sm text-on-surface-variant flex items-center gap-xs">
           <Icon name="schedule" size="16px" />
-          {formatFecha(log.fecha)}
+          {formatearFechaHora(log.fecha)}
         </p>
 
         {/* Info General */}

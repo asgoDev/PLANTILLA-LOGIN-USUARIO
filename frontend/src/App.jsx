@@ -5,6 +5,7 @@ import { useUiStore } from './stores/uiStore';
 import { useCapabilities } from './hooks/useAuthQueries';
 import ProtectedRoute from './components/layout/ProtectedRoute';
 import AppLayout from './components/layout/AppLayout';
+import RequireRole, { ROLES_ADMIN } from './components/layout/RequireRole';
 import LoginPage from './pages/Login/LoginPage';
 import ForgotPasswordPage from './pages/Auth/ForgotPasswordPage';
 import ResetPasswordPage from './pages/Auth/ResetPasswordPage';
@@ -97,10 +98,12 @@ function App() {
         <Route path="cambiar-password" element={<ChangePasswordPage />} />
         <Route element={<AppLayout />}>
           <Route index element={<DashboardPage />} />
-          <Route path="usuarios" element={<UsersPage />} />
-          <Route path="usuarios/nuevo" element={<UserFormPage />} />
-          <Route path="usuarios/:id" element={<UserFormPage />} />
-          <Route path="auditoria" element={<AuditoriaPage />} />
+          <Route element={<RequireRole roles={ROLES_ADMIN} />}>
+            <Route path="usuarios" element={<UsersPage />} />
+            <Route path="usuarios/nuevo" element={<UserFormPage />} />
+            <Route path="usuarios/:id" element={<UserFormPage />} />
+            <Route path="auditoria" element={<AuditoriaPage />} />
+          </Route>
           <Route path="perfil" element={<ProfilePage />} />
         </Route>
       </Route>

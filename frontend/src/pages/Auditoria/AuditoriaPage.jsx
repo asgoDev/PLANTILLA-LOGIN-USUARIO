@@ -1,10 +1,15 @@
 import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
-import { useAuthStore } from '../../stores/authStore';
 import { useModalStore } from '../../stores/modalStore';
 import { useAuditoriaLogs, useAuditoriaModules } from '../../hooks/useAuditoriaQueries';
 import Button from '../../components/ui/Button';
 import Icon from '../../components/ui/Icon';
+import SelectField from '../../components/ui/SelectField';
+import Card from '../../components/ui/Card';
+import TableHeaderRow from '../../components/ui/TableHeaderRow';
+import Badge from '../../components/ui/Badge';
+import EmptyState from '../../components/ui/EmptyState';
+import Spinner from '../../components/ui/Spinner';
+import { formatearFechaHora } from '../../utils/formato';
 import toast from 'react-hot-toast';
 
 /**
@@ -49,13 +54,7 @@ const detalleDeAccion = (log) => {
 };
 
 export default function AuditoriaPage() {
-  const currentUser = useAuthStore((s) => s.user);
   const openModal = useModalStore((s) => s.openModal);
-
-  if (!currentUser || currentUser.role !== 'admin') {
-    toast.error('No tiene permisos para acceder a esta sección.');
-    return <Navigate to="/" replace />;
-  }
 
   const [currentPage, setCurrentPage] = useState(1);
   const [moduloFilter, setModuloFilter] = useState('');
@@ -136,6 +135,8 @@ export default function AuditoriaPage() {
         log.usuario && typeof log.usuario === 'object'
           ? (log.usuario.cedula || '')
           : '';
+      // Formato propio del CSV: `toLocaleString('es-VE')` sin opciones. No se unifica con
+      // `utils/formato.js` porque cambiaría el contenido exportado (ver S4 del plan DRY).
       const fecha = log.fecha ? new Date(log.fecha).toLocaleString('es-VE') : '';
 
       return [
@@ -176,15 +177,16 @@ export default function AuditoriaPage() {
   const renderResultadoBadge = (resultado) => {
     const isExitoso = resultado === 'EXITOSO';
     return (
-      <span
-        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${isExitoso
+      <Badge
+        conGap
+        className={`border ${isExitoso
           ? 'bg-primary/10 text-primary border-primary/20'
           : 'bg-error-container/30 text-error border-error-container/40'
           }`}
       >
         <span className={`w-1.5 h-1.5 rounded-full ${isExitoso ? 'bg-primary' : 'bg-error'}`} />
         {resultado}
-      </span>
+      </Badge>
     );
   };
 
@@ -200,12 +202,12 @@ export default function AuditoriaPage() {
       SESSION_REVOKE: 'bg-error-container/20 text-error border-error-container/30',
     };
     return (
-      <span
-        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${styles[accion] || 'bg-surface-container text-on-surface border-outline-variant/20'
+      <Badge
+        className={`border ${styles[accion] || 'bg-surface-container text-on-surface border-outline-variant/20'
           }`}
       >
         {accion}
-      </span>
+      </Badge>
     );
   };
 
@@ -216,19 +218,11 @@ export default function AuditoriaPage() {
       DASHBOARD: 'dashboard',
     };
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-surface-container text-on-surface-variant border border-outline-variant/20">
+      <Badge conGap className="bg-surface-container text-on-surface-variant border border-outline-variant/20">
         <Icon name={icons[modulo] || 'category'} size="14px" />
         {modulo}
-      </span>
+      </Badge>
     );
-  };
-
-  const formatFecha = (fechaStr) => {
-    if (!fechaStr) return '—';
-    return new Date(fechaStr).toLocaleString('es-VE', {
-      day: '2-digit', month: '2-digit', year: 'numeric',
-      hour: '2-digit', minute: '2-digit', second: '2-digit',
-    });
   };
 
   const getUserLabel = (log) => {
@@ -240,9 +234,7 @@ export default function AuditoriaPage() {
     return log.usuario?.id || '—';
   };
 
-  // Clases de input/select reutilizables
-  const selectCls =
-    'w-full bg-surface-container-low border border-outline-variant/40 rounded-lg pl-10 pr-4 py-2 text-body-sm font-montserrat focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer';
+  // Clases de los inputs de fecha reutilizables
   const dateCls =
     'w-full bg-surface-container-low border border-outline-variant/40 rounded-lg pl-10 pr-3 py-2 text-body-sm font-montserrat focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all';
 
@@ -283,7 +275,7 @@ export default function AuditoriaPage() {
       </div>
 
       {/* Filtros */}
-      <div className="bg-surface-container-lowest rounded-xl p-md border border-outline-variant/10 shadow-xs space-y-md">
+      <Card>
 
         {/* Fila 1: Módulo | Acción | Resultado */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-md">
@@ -292,17 +284,16 @@ export default function AuditoriaPage() {
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none">
               <Icon name="category" size="20px" />
             </span>
-            <select
+            <SelectField
               id="filter-modulo"
               value={moduloFilter}
               onChange={(e) => { setModuloFilter(e.target.value); setCurrentPage(1); }}
-              className={selectCls}
             >
               <option value="">Todos los Módulos</option>
               {availableModules.map((m) => (
                 <option key={m} value={m}>{m}</option>
               ))}
-            </select>
+            </SelectField>
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none">
               <Icon name="arrow_drop_down" />
             </span>
@@ -313,17 +304,16 @@ export default function AuditoriaPage() {
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none">
               <Icon name="bolt" size="20px" />
             </span>
-            <select
+            <SelectField
               id="filter-accion"
               value={accionFilter}
               onChange={(e) => { setAccionFilter(e.target.value); setCurrentPage(1); }}
-              className={selectCls}
             >
               <option value="">Todas las Acciones</option>
               {Object.entries(ETIQUETAS_ACCION).map(([valor, etiqueta]) => (
                 <option key={valor} value={valor}>{etiqueta}</option>
               ))}
-            </select>
+            </SelectField>
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none">
               <Icon name="arrow_drop_down" />
             </span>
@@ -334,16 +324,15 @@ export default function AuditoriaPage() {
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none">
               <Icon name="check_circle" size="20px" />
             </span>
-            <select
+            <SelectField
               id="filter-resultado"
               value={resultadoFilter}
               onChange={(e) => { setResultadoFilter(e.target.value); setCurrentPage(1); }}
-              className={selectCls}
             >
               <option value="">Todos los Resultados</option>
               <option value="EXITOSO">Exitoso</option>
               <option value="FALLIDO">Fallido</option>
-            </select>
+            </SelectField>
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none">
               <Icon name="arrow_drop_down" />
             </span>
@@ -451,44 +440,38 @@ export default function AuditoriaPage() {
             </button>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* Tabla de Logs */}
-      <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/10 shadow-xs overflow-hidden">
+      <Card variante="tabla">
         <div className="overflow-x-auto">
           {isLoading ? (
             <div className="p-xl flex flex-col items-center justify-center space-y-md">
-              <div className="w-12 h-12 rounded-full border-4 border-primary/20 border-t-primary animate-spin" />
+              <Spinner />
               <p className="text-body-sm text-on-surface-variant font-medium">
                 Cargando logs de auditoría...
               </p>
             </div>
           ) : logs.length === 0 ? (
-            <div className="p-xl flex flex-col items-center justify-center space-y-sm text-center">
-              <div className="w-16 h-16 rounded-full bg-outline-variant/10 text-outline flex items-center justify-center">
-                <Icon name="receipt_long" size="36px" />
-              </div>
-              <h3 className="text-label-lg font-bold text-on-surface">
-                No se encontraron registros
-              </h3>
-              <p className="text-body-sm text-on-surface-variant max-w-sm">
-                No hay eventos de auditoría con los filtros seleccionados.
-              </p>
-            </div>
+            <EmptyState icono="receipt_long" titulo="No se encontraron registros">
+              No hay eventos de auditoría con los filtros seleccionados.
+            </EmptyState>
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-surface-container-low border-b border-outline-variant/20 text-on-surface-variant font-label-lg text-xs uppercase tracking-wider">
-                  <th className="py-md px-lg">Fecha</th>
-                  <th className="py-md px-lg">Usuario</th>
-                  <th className="py-md px-lg">Módulo</th>
-                  <th className="py-md px-lg">Acción</th>
-                  <th className="py-md px-lg">Resultado</th>
-                  <th className="py-md px-lg">Código</th>
-                  <th className="py-md px-lg">Recurso</th>
-                  {/* H-09: columna visual que indica que la fila es clickeable */}
-                  <th className="py-md px-lg sr-only">Detalle</th>
-                </tr>
+                <TableHeaderRow
+                  columnas={[
+                    'Fecha',
+                    'Usuario',
+                    'Módulo',
+                    'Acción',
+                    'Resultado',
+                    'Código',
+                    'Recurso',
+                    // H-09: columna visual que indica que la fila es clickeable
+                    { etiqueta: 'Detalle', className: 'sr-only' },
+                  ]}
+                />
               </thead>
               <tbody className="divide-y divide-outline-variant/10 text-body-sm text-on-surface">
                 {/* H-09: cada fila abre el modal al hacer clic */}
@@ -500,7 +483,7 @@ export default function AuditoriaPage() {
                     title="Ver detalle técnico"
                   >
                     <td className="py-md px-lg whitespace-nowrap text-on-surface-variant">
-                      {formatFecha(log.fecha)}
+                      {formatearFechaHora(log.fecha)}
                     </td>
                     <td className="py-md px-lg font-medium">
                       {getUserLabel(log)}
@@ -580,7 +563,7 @@ export default function AuditoriaPage() {
             </div>
           </div>
         )}
-      </div>
+      </Card>
     </div>
   );
 }

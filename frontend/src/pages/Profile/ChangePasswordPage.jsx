@@ -8,6 +8,7 @@ import { useAuthStore } from '../../stores/authStore';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import Icon from '../../components/ui/Icon';
+import { extraerMensajeDeError } from '../../utils/errores';
 
 export default function ChangePasswordPage() {
   const navigate = useNavigate();
@@ -30,7 +31,7 @@ export default function ChangePasswordPage() {
       await logout();
       navigate('/login', { replace: true });
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Error al cambiar la contraseña.');
+      toast.error(extraerMensajeDeError(error, 'Error al cambiar la contraseña.'));
     }
   };
 

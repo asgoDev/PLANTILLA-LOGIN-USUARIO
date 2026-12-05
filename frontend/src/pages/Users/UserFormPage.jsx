@@ -1,20 +1,20 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate, Navigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useAuthStore } from '../../stores/authStore';
 import { useUserById, useCreateUser, useUpdateUser } from '../../hooks/useUserQueries';
 import { useCapabilities } from '../../hooks/useAuthQueries';
 import { createUserSchema, updateUserSchema } from '../../validations/user.js';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import Icon from '../../components/ui/Icon';
+import SectionHeader from '../../components/ui/SectionHeader';
+import { extraerMensajeDeError } from '../../utils/errores';
 import toast from 'react-hot-toast';
 
 export default function UserFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const currentUser = useAuthStore((s) => s.user);
 
   const isEditMode = !!id;
   const isReadOnly = false;
@@ -60,11 +60,6 @@ export default function UserFormPage() {
   // En modo invitación la contraseña la define el usuario desde el enlace: el campo
   // no se muestra y el cuerpo no puede llevarla (el backend responde 400 si la lleva).
   const ocultaPassword = permiteInvitacion && modoAltaSeleccionado === 'invitacion';
-
-  if (!currentUser || currentUser.role !== 'admin') {
-    toast.error('No tiene permisos para acceder a esta sección.');
-    return <Navigate to="/" replace />;
-  }
 
   // Sincronizar la cédula de los estados locales al campo de react-hook-form.
   // Solo en el alta: en edición la cédula es identidad inmutable y no es un campo del
@@ -151,7 +146,7 @@ export default function UserFormPage() {
       }
       navigate('/usuarios');
     } catch (err) {
-      const serverMessage = err.response?.data?.message || 'Error al registrar el usuario';
+      const serverMessage = extraerMensajeDeError(err, 'Error al registrar el usuario');
       toast.error(serverMessage);
 
       if (serverMessage.toLowerCase().includes('cédula') || serverMessage.toLowerCase().includes('cedula')) {
@@ -215,12 +210,7 @@ export default function UserFormPage() {
 
         {/* Sección: Datos Personales */}
         <div className="bg-surface-container-lowest rounded-t-xl border border-outline-variant/20 overflow-hidden">
-          <div className="px-lg py-md border-b border-outline-variant/15 flex items-center gap-sm">
-            <Icon name="person_outline" size="18px" className="text-primary" />
-            <span className="text-label-lg font-semibold text-on-surface-variant uppercase tracking-wide">
-              Datos Personales
-            </span>
-          </div>
+          <SectionHeader icono="person_outline">Datos Personales</SectionHeader>
           <div className="p-lg grid grid-cols-1 md:grid-cols-2 gap-lg">
 
             <Input
@@ -355,12 +345,7 @@ export default function UserFormPage() {
 
         {/* Sección: Acceso y Seguridad */}
         <div className="bg-surface-container-lowest border-x border-outline-variant/20 overflow-hidden">
-          <div className="px-lg py-md border-y border-outline-variant/15 flex items-center gap-sm">
-            <Icon name="shield" size="18px" className="text-primary" />
-            <span className="text-label-lg font-semibold text-on-surface-variant uppercase tracking-wide">
-              Acceso y Seguridad
-            </span>
-          </div>
+          <SectionHeader icono="shield" borde="doble">Acceso y Seguridad</SectionHeader>
           <div className="p-lg grid grid-cols-1 md:grid-cols-2 gap-lg">
 
             <Input
@@ -477,12 +462,7 @@ export default function UserFormPage() {
 
         {/* Sección: Información de Contacto */}
         <div className="bg-surface-container-lowest border-x border-outline-variant/20 overflow-hidden">
-          <div className="px-lg py-md border-y border-outline-variant/15 flex items-center gap-sm">
-            <Icon name="contact_phone" size="18px" className="text-primary" />
-            <span className="text-label-lg font-semibold text-on-surface-variant uppercase tracking-wide">
-              Información de Contacto
-            </span>
-          </div>
+          <SectionHeader icono="contact_phone" borde="doble">Información de Contacto</SectionHeader>
           <div className="p-lg grid grid-cols-1 md:grid-cols-2 gap-lg">
 
             <Input

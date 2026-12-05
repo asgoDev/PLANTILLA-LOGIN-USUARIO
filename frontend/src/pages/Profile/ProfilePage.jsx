@@ -10,6 +10,9 @@ import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import Icon from '../../components/ui/Icon';
 import Avatar from '../../components/ui/Avatar';
+import SectionHeader from '../../components/ui/SectionHeader';
+import { formatearFechaLarga, calcularEdad } from '../../utils/formato';
+import { extraerMensajeDeError } from '../../utils/errores';
 import toast from 'react-hot-toast';
 
 const MENSAJE_EMAIL_RESTRINGIDO =
@@ -234,7 +237,8 @@ export default function ProfilePage() {
       resetPwd();
       triggerLogoutCountdown();
     } catch (err) {
-      const serverMessage = err.response?.data?.message || 'Error al cambiar la contraseña';
+      // El respaldo propio del perfil se conserva: el de `ChangePasswordPage` no lleva punto final.
+      const serverMessage = extraerMensajeDeError(err, 'Error al cambiar la contraseña');
       toast.error(serverMessage);
     }
   };
@@ -253,35 +257,6 @@ export default function ProfilePage() {
     }
   };
 
-  // Formato legible de fecha
-  const formatDate = (dateString) => {
-    if (!dateString) return 'No especificada';
-    try {
-      const date = new Date(dateString);
-      return new Intl.DateTimeFormat('es-VE', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      }).format(date);
-    } catch {
-      return dateString;
-    }
-  };
-
-  // Calcular edad
-  const calculateAge = (dateString) => {
-    if (!dateString) return null;
-    try {
-      const birthDate = new Date(dateString);
-      const age = Math.floor(
-        (Date.now() - birthDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000)
-      );
-      return age >= 0 ? age : null;
-    } catch {
-      return null;
-    }
-  };
-
   if (isProfileLoading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4 font-montserrat">
@@ -295,7 +270,7 @@ export default function ProfilePage() {
 
   const fullName = profile ? `${profile.nombre} ${profile.apellido}` : 'Usuario';
   const roleLabel = profile?.role === 'admin' ? 'Administrador' : 'Usuario Estándar';
-  const age = calculateAge(profile?.fechaNacimiento);
+  const age = calcularEdad(profile?.fechaNacimiento);
 
   return (
     <div className="space-y-lg animate-fade-in-up max-w-7xl mx-auto font-montserrat pb-xl">
@@ -504,7 +479,7 @@ export default function ProfilePage() {
                   type="text"
                   value={
                     profile?.fechaNacimiento
-                      ? `${formatDate(profile.fechaNacimiento)} ${age ? `(${age} años)` : ''}`
+                      ? `${formatearFechaLarga(profile.fechaNacimiento)} ${age ? `(${age} años)` : ''}`
                       : 'No registrada'
                   }
                   disabled
@@ -532,12 +507,7 @@ export default function ProfilePage() {
 
         {/* ── Sección 2: Información de Contacto ── */}
         <div className="bg-surface-container-lowest border-x border-t border-outline-variant/20 overflow-hidden">
-          <div className="px-lg py-md border-b border-outline-variant/15 flex items-center gap-sm">
-            <Icon name="contact_mail" size="18px" className="text-primary" />
-            <span className="text-label-lg font-semibold text-on-surface-variant uppercase tracking-wide">
-              Información de Contacto
-            </span>
-          </div>
+          <SectionHeader icono="contact_mail">Información de Contacto</SectionHeader>
 
           <div className="p-lg grid grid-cols-1 md:grid-cols-2 gap-lg">
             {/* Email (Solo Lectura) — lo cambia únicamente un administrador (§3.2) */}
@@ -584,12 +554,7 @@ export default function ProfilePage() {
 
         {/* ── Sección 3: Resumen de Cuenta (Readonly) ── */}
         <div className="bg-surface-container-lowest border-x border-t border-outline-variant/20 overflow-hidden">
-          <div className="px-lg py-md border-b border-outline-variant/15 flex items-center gap-sm">
-            <Icon name="shield" size="18px" className="text-primary" />
-            <span className="text-label-lg font-semibold text-on-surface-variant uppercase tracking-wide">
-              Detalles de la Cuenta
-            </span>
-          </div>
+          <SectionHeader icono="shield">Detalles de la Cuenta</SectionHeader>
 
           <div className="p-lg grid grid-cols-1 sm:grid-cols-3 gap-md">
             {/* Rol */}
@@ -620,7 +585,7 @@ export default function ProfilePage() {
               <div className="flex items-center gap-2">
                 <Icon name="event" className="text-outline" size="20px" />
                 <span className="text-body-md font-semibold text-on-surface">
-                  {formatDate(profile?.createdAt)}
+                  {formatearFechaLarga(profile?.createdAt)}
                 </span>
               </div>
             </div>

@@ -2,12 +2,13 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
 import { siteConfig } from '../../config/site.config';
 import Icon from '../ui/Icon';
+import { ROLES_ADMIN } from './RequireRole';
 import toast from 'react-hot-toast';
 
 const navigation = [
   { name: 'Dashboard', icon: 'dashboard', path: '/', roles: ['admin', 'usuario'] },
-  { name: 'Usuarios', icon: 'admin_panel_settings', path: '/usuarios', roles: ['admin'] },
-  { name: 'Auditoría', icon: 'history', path: '/auditoria', roles: ['admin'] },
+  { name: 'Usuarios', icon: 'admin_panel_settings', path: '/usuarios', roles: ROLES_ADMIN },
+  { name: 'Auditoría', icon: 'history', path: '/auditoria', roles: ROLES_ADMIN },
 ];
 
 export default function Sidebar({ isOpen, onClose }) {

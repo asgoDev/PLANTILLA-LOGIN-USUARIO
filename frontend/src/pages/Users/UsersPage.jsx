@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, Navigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
 import { useModalStore } from '../../stores/modalStore';
 import {
@@ -13,6 +13,13 @@ import { useCapabilities } from '../../hooks/useAuthQueries';
 import Button from '../../components/ui/Button';
 import Icon from '../../components/ui/Icon';
 import Avatar from '../../components/ui/Avatar';
+import SelectField from '../../components/ui/SelectField';
+import Card from '../../components/ui/Card';
+import TableHeaderRow from '../../components/ui/TableHeaderRow';
+import Badge from '../../components/ui/Badge';
+import EmptyState from '../../components/ui/EmptyState';
+import Spinner from '../../components/ui/Spinner';
+import { extraerMensajeDeError } from '../../utils/errores';
 import toast from 'react-hot-toast';
 
 export default function UsersPage() {
@@ -36,11 +43,6 @@ export default function UsersPage() {
     },
     [],
   );
-
-  if (!currentUser || currentUser.role !== 'admin') {
-    toast.error('No tiene permisos para acceder a esta sección.');
-    return <Navigate to="/" replace />;
-  }
 
   const [roleFilter, setRoleFilter] = useState('');
   const [estadoFilter, setEstadoFilter] = useState('');
@@ -106,7 +108,7 @@ export default function UsersPage() {
         toast.success('Usuario activado exitosamente.');
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || `Error al ${actionLabel} al usuario.`);
+      toast.error(extraerMensajeDeError(err, `Error al ${actionLabel} al usuario.`));
     }
   };
 
@@ -146,7 +148,7 @@ export default function UsersPage() {
         nombreUsuario: `${user.nombre} ${user.apellido}`.trim(),
       });
     } catch (err) {
-      toast.error(err.response?.data?.message || 'No se pudo restablecer la contraseña.');
+      toast.error(extraerMensajeDeError(err, 'No se pudo restablecer la contraseña.'));
       // El modal de confirmación queda abierto para reintentar.
       throw err;
     }
@@ -171,7 +173,7 @@ export default function UsersPage() {
           closeModal();
           toast.success('Sesiones revocadas exitosamente.');
         } catch (err) {
-          toast.error(err.response?.data?.message || 'No se pudieron revocar las sesiones.');
+          toast.error(extraerMensajeDeError(err, 'No se pudieron revocar las sesiones.'));
           throw err;
         }
       },
@@ -185,26 +187,23 @@ export default function UsersPage() {
       usuario: 'uppercase bg-surface-container/60 text-on-surface border-outline-variant/10',
     };
 
-    return (
-      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${styles[role] || ''}`}>
-        {role}
-      </span>
-    );
+    return <Badge className={`border ${styles[role] || ''}`}>{role}</Badge>;
   };
 
   // Badge estético para Estado
   const renderEstadoBadge = (estado) => {
     const isActivo = estado === 'activo';
     return (
-      <span
-        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${isActivo
+      <Badge
+        conGap
+        className={`border ${isActivo
           ? 'bg-primary/10 text-primary border-primary/20'
           : 'bg-error-container/30 text-error border-error-container/40'
           }`}
       >
         <span className={`w-1.5 h-1.5 rounded-full ${isActivo ? 'bg-primary' : 'bg-error'}`} />
         {isActivo ? 'Activo' : 'Inactivo'}
-      </span>
+      </Badge>
     );
   };
 
@@ -231,7 +230,7 @@ export default function UsersPage() {
       </div>
 
       {/* Tarjeta de Filtros y Búsqueda */}
-      <div className="bg-surface-container-lowest rounded-xl p-md border border-outline-variant/10 shadow-xs space-y-md">
+      <Card>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-md">
           {/* Búsqueda */}
           <div className="relative">
@@ -252,18 +251,17 @@ export default function UsersPage() {
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none">
               <Icon name="badge" size="20px" />
             </span>
-            <select
+            <SelectField
               value={roleFilter}
               onChange={(e) => {
                 setRoleFilter(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full bg-surface-container-low border border-outline-variant/40 rounded-lg pl-10 pr-4 py-2 text-body-sm font-montserrat focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer"
             >
               <option value="">Todos los Roles</option>
               <option value="admin">Administrador</option>
               <option value="usuario">Usuario</option>
-            </select>
+            </SelectField>
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none">
               <Icon name="arrow_drop_down" />
             </span>
@@ -274,53 +272,48 @@ export default function UsersPage() {
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none">
               <Icon name="toggle_on" size="20px" />
             </span>
-            <select
+            <SelectField
               value={estadoFilter}
               onChange={(e) => {
                 setEstadoFilter(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full bg-surface-container-low border border-outline-variant/40 rounded-lg pl-10 pr-4 py-2 text-body-sm font-montserrat focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer"
             >
               <option value="">Todos los Estados</option>
               <option value="activo">Activos</option>
               <option value="inactivo">Inactivos</option>
-            </select>
+            </SelectField>
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none">
               <Icon name="arrow_drop_down" />
             </span>
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* Tabla de Resultados */}
-      <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/10 shadow-xs overflow-hidden">
+      <Card variante="tabla">
         <div className="overflow-x-auto">
           {isLoading ? (
             <div className="p-xl flex flex-col items-center justify-center space-y-md">
-              <div className="w-12 h-12 rounded-full border-4 border-primary/20 border-t-primary animate-spin" />
+              <Spinner />
               <p className="text-body-sm text-on-surface-variant font-medium">Cargando lista de usuarios...</p>
             </div>
           ) : filteredUsers.length === 0 ? (
-            <div className="p-xl flex flex-col items-center justify-center space-y-sm text-center">
-              <div className="w-16 h-16 rounded-full bg-outline-variant/10 text-outline flex items-center justify-center">
-                <Icon name="group_off" size="36px" />
-              </div>
-              <h3 className="text-label-lg font-bold text-on-surface">No se encontraron usuarios</h3>
-              <p className="text-body-sm text-on-surface-variant max-w-sm">
-                No hay usuarios registrados con los criterios seleccionados en este momento.
-              </p>
-            </div>
+            <EmptyState icono="group_off" titulo="No se encontraron usuarios">
+              No hay usuarios registrados con los criterios seleccionados en este momento.
+            </EmptyState>
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-surface-container-low border-b border-outline-variant/20 text-on-surface-variant font-label-lg text-xs uppercase tracking-wider">
-                  <th className="py-md px-lg">Usuario</th>
-                  <th className="py-md px-lg">Cédula</th>
-                  <th className="py-md px-lg">Rol</th>
-                  <th className="py-md px-lg">Estado</th>
-                  {isAdmin && <th className="py-md px-lg text-right">Acciones</th>}
-                </tr>
+                <TableHeaderRow
+                  columnas={[
+                    'Usuario',
+                    'Cédula',
+                    'Rol',
+                    'Estado',
+                    isAdmin && { etiqueta: 'Acciones', className: 'text-right' },
+                  ]}
+                />
               </thead>
               <tbody className="divide-y divide-outline-variant/10 text-body-sm text-on-surface">
                 {filteredUsers.map((user) => {
@@ -454,7 +447,7 @@ export default function UsersPage() {
             </div>
           </div>
         )}
-      </div>
+      </Card>
     </div>
   );
 }
